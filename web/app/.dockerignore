@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+storage
+.env*
+!.env.local.example
+.vscode
+.DS_Store
+*.tsbuildinfo
+package-lock.json
+Dockerfile
+docker-compose.yml
+.dockerignore
