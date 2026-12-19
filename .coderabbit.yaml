@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Review comments only. The PR description is the author's: no summary is written into it.
+reviews:
+  high_level_summary: false
