@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 module.exports = {
   reactStrictMode: true,
+  // Linting runs through oxlint (`bun run lint`), not ESLint.
+  eslint: { ignoreDuringBuilds: true },
   images: {
     remotePatterns: [
       {

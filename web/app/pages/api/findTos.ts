@@ -10,12 +10,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     try {
       const parsedUrl = new URL(url);
       url = `${parsedUrl.protocol}//${parsedUrl.hostname}`;
-    } catch (error) {
+    } catch {
       // If the URL is invalid, try prepending "https://" and parse again
       try {
         const parsedUrl = new URL(`https://${url}`);
         url = `${parsedUrl.protocol}//${parsedUrl.hostname}`;
-      } catch (error) {
+      } catch {
         // If the URL is still invalid, return an error response
         res.status(400).json({ message: 'Invalid URL provided' });
         return;

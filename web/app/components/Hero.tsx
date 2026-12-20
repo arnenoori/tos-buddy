@@ -13,7 +13,7 @@ export function Hero() {
       setWebsitesCount(count);
     }
 
-    fetchWebsitesCount();
+    void fetchWebsitesCount();
   }, []);
 
   return (

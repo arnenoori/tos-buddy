@@ -8,8 +8,12 @@ import { BackgroundBeams } from './ui/background-beams';
 const INITIAL_VALUES = {
   website: '',
 };
-const validate = (values: any) => {
-  const errors: any = {};
+interface FormValues {
+  website: string;
+}
+
+const validate = (values: FormValues) => {
+  const errors: Partial<FormValues> = {};
   if (!values.website) {
     errors.website = 'Required';
   } else if (!/^(https?:\/\/)?[^\s/$.?#].[^\s]*$/i.test(values.website)) {
@@ -29,7 +33,7 @@ export default function AddAWebsite({ supabase }: { supabase: SupabaseClient }) 
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleFormSubmit = async (values: any) => {
+  const handleFormSubmit = async (values: FormValues) => {
     setLoading(true);
     try {
       const response = await fetch('/api/findTos', {
@@ -59,7 +63,7 @@ export default function AddAWebsite({ supabase }: { supabase: SupabaseClient }) 
           Add a website
         </h1>
         <p className="text-neutral-500 max-w-lg mx-auto my-2 text-sm text-center relative z-10">
-          Submit a website URL and we'll crawl for the terms of service, summarize it, and add it to our database.
+          Submit a website URL and we&apos;ll crawl for the terms of service, summarize it, and add it to our database.
         </p>
         <Form initialValues={INITIAL_VALUES} validate={validate} onSubmit={handleFormSubmit}>
           {({ isSubmitting, handleSubmit }: { isSubmitting: boolean; handleSubmit: () => void }) => (

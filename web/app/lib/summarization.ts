@@ -2,8 +2,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from 'dotenv';
 import OpenAI from 'openai';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 
 config();
 
@@ -77,7 +77,7 @@ async function processWithOpenAI(content: string) {
   }
 }
 
-async function createBatchFile(contents: string[]) {
+async function createBatchFile(contents: Array<string>) {
   const batchFilePath = path.join(__dirname, 'batch_input.jsonl');
   const batchFile = fs.createWriteStream(batchFilePath);
 
@@ -102,7 +102,7 @@ async function createBatchFile(contents: string[]) {
   return batchFilePath;
 }
 
-async function processBatch(contents: string[]) {
+async function processBatch(contents: Array<string>) {
   const batchFilePath = await createBatchFile(contents);
   const batchInputFile = await openai.files.create({
     file: fs.createReadStream(batchFilePath),
@@ -148,7 +148,7 @@ export async function processContent(content: string) {
   }
 }
 
-export async function processBatchContent(contents: string[]) {
+export async function processBatchContent(contents: Array<string>) {
   const batchId = await processBatch(contents);
   console.log(`Batch created with ID: ${batchId}`);
 
@@ -158,7 +158,7 @@ export async function processBatchContent(contents: string[]) {
   const batchOutputFilePath = await getBatchResults(batchId);
   if (batchOutputFilePath) {
     const results = [];
-    const lines = fs.readFileSync(batchOutputFilePath, 'utf-8').split('\n');
+    const lines = fs.readFileSync(batchOutputFilePath, 'utf8').split('\n');
     for (const line of lines) {
       if (line.trim()) {
         const result = JSON.parse(line);

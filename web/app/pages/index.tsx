@@ -5,7 +5,7 @@ import MainLayout from './(main)/layout'  // Import MainLayout
 
 export default function Home() {
   return (
-    <MainLayout>  // wrap content with MainLayout
+    <MainLayout>
       <>
         <Hero />
         <FeaturedSites />

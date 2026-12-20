@@ -17,9 +17,13 @@ const cors = Cors({
 });
 
 // Helper method to wait for a middleware to execute before continuing
-async function runMiddleware(req: NextApiRequest, res: NextApiResponse, fn: Function) {
+async function runMiddleware(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  fn: (req: NextApiRequest, res: NextApiResponse, next: (result: unknown) => void) => void,
+) {
   return new Promise((resolve, reject) => {
-    fn(req, res, (result: any) => {
+    fn(req, res, (result: unknown) => {
       if (result instanceof Error) {
         return reject(result);
       }
@@ -45,12 +49,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     try {
       const parsedUrl = new URL(url);
       url = `${parsedUrl.protocol}//${parsedUrl.hostname}`;
-    } catch (error) {
+    } catch {
       // If the URL is invalid, try prepending "https://" and parse again
       try {
         const parsedUrl = new URL(`https://${url}`);
         url = `${parsedUrl.protocol}//${parsedUrl.hostname}`;
-      } catch (error) {
+      } catch {
         // If the URL is still invalid, return an error response
         res.status(400).json({ message: 'Invalid URL provided' });
         return;

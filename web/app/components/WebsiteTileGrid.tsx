@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 export default function WebsiteTileGrid({
   websites,
 }: {
-  websites: WebsiteRow[];
+  websites: Array<WebsiteRow>;
 }) {
   // Add client-side only rendering for hover effects
   const [isMounted, setIsMounted] = useState(false);

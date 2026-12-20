@@ -4,7 +4,7 @@ import supabase from '~/lib/supabase';
 import { WebsiteRow } from '~/types/websites';
 
 export function FeaturedSites() {
-  const [websites, setWebsites] = useState<WebsiteRow[]>([]);
+  const [websites, setWebsites] = useState<Array<WebsiteRow>>([]);
 
   useEffect(() => {
     const fetchWebsites = async () => {
@@ -21,7 +21,7 @@ export function FeaturedSites() {
       }
     };
 
-    fetchWebsites();
+    void fetchWebsites();
   }, []);
 
   return (

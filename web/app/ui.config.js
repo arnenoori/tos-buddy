@@ -1,6 +1,5 @@
 const deepMerge = require('deepmerge')
 const forms = require('@tailwindcss/forms')
-const plugin = require('tailwindcss/plugin')
 const radixUiColors = require('@radix-ui/colors')
 const brandColors = require('./default-colors')
 
@@ -19,8 +18,8 @@ function radixColorKeys() {
    * Filter array items based on search criteria (query)
    */
   function filterItems(arr, query) {
-    return arr.filter(function (el) {
-      return el.toLowerCase().indexOf(query.toLowerCase()) == -1
+    return arr.filter((el) => {
+      return el.toLowerCase().indexOf(query.toLowerCase()) === -1
     })
   }
 
@@ -34,15 +33,15 @@ function generateColorClasses() {
   const brandColors = ['brand', 'scale', 'scaleA']
   const colors = [...radixColorKeys(), ...brandColors]
 
-  let mappedColors = {}
+  const mappedColors = {}
 
   // generate the shape of the colors object
-  colors.map((x) => {
+  colors.forEach((x) => {
     // create empty obj for each color
     mappedColors[x] = {}
     // create empty obj for each fixed color
     if (
-      fixedOptions.some(function (v) {
+      fixedOptions.some((v) => {
         return x.indexOf(v) >= 0
       })
     ) {
@@ -50,13 +49,13 @@ function generateColorClasses() {
     }
   })
 
-  colors.map((x) => {
+  colors.forEach((x) => {
     for (let index = 0; index < 12; index++) {
       const step = index + 1
       mappedColors[x][step * 100] = `var(--colors-${x.toLowerCase()}${step})`
 
       if (
-        fixedOptions.some(function (v) {
+        fixedOptions.some((v) => {
           return x.indexOf(v) >= 0
         })
       ) {
@@ -98,7 +97,7 @@ function generateCssVariables() {
 
       // generate an optional 'fixed' scale of colors
       if (
-        fixedOptions.some(function (v) {
+        fixedOptions.some((v) => {
           return key.indexOf(v) >= 0
         })
       ) {
@@ -107,11 +106,11 @@ function generateCssVariables() {
     }
   }
 
-  radixArray.map((x, i) => {
+  radixArray.forEach((x, i) => {
     generateColors(x, i, radixUiColors)
   })
 
-  brandArray.map((x, i) => {
+  brandArray.forEach((x, i) => {
     generateColors(x, i, brandColors)
   })
 
@@ -307,23 +306,23 @@ const uiConfig = {
           highlight: (value) => ({ boxShadow: `inset 0 1px 0 0 ${value}` }),
         },
         { values: flattenColorPalette(theme('backgroundColor')), type: 'color' }
-      ),
-        matchUtilities(
-          {
-            subhighlight: (value) => ({
-              boxShadow: `inset 0 -1px 0 0 ${value}`,
-            }),
-          },
-          {
-            values: flattenColorPalette(theme('backgroundColor')),
-            type: 'color',
-          }
-        ),
-        matchUtilities(
-          {
-            bordershadow: (value) => {
-              return {
-                boxShadow: `
+      )
+      matchUtilities(
+        {
+          subhighlight: (value) => ({
+            boxShadow: `inset 0 -1px 0 0 ${value}`,
+          }),
+        },
+        {
+          values: flattenColorPalette(theme('backgroundColor')),
+          type: 'color',
+        }
+      )
+      matchUtilities(
+        {
+          bordershadow: (value) => {
+            return {
+              boxShadow: `
                 var(--colors-blacka1) 0px 0px 0px 0px, 
                 var(--colors-blacka1) 0px 0px 0px 0px, 
                 var(--colors-blacka8) 0px 1px 1px 0px, 
@@ -332,14 +331,14 @@ const uiConfig = {
                 var(--colors-blacka1) 0px 0px 0px 0px, 
                 rgb(64 68 82 / 8%) 0px 2px 5px 0px;
                 `,
-              }
-            },
+            }
           },
-          {
-            values: flattenColorPalette(theme('backgroundColor')),
-            type: 'color',
-          }
-        )
+        },
+        {
+          values: flattenColorPalette(theme('backgroundColor')),
+          type: 'color',
+        }
+      )
     },
     require('tailwindcss-radix')(),
     forms,
@@ -347,10 +346,7 @@ const uiConfig = {
 }
 
 function arrayMergeFn(destinationArray, sourceArray) {
-  return destinationArray.concat(sourceArray).reduce((acc, cur) => {
-    if (acc.includes(cur)) return acc
-    return [...acc, cur]
-  }, [])
+  return [...new Set(destinationArray.concat(sourceArray))]
 }
 
 /**

@@ -5,21 +5,12 @@ import Link from 'next/link';
 import GitHubLink from './GitHubLink';
 import { MagnifyingGlassIcon } from '@heroicons/react/20/solid';
 import { useState } from 'react';
-import { useRouter } from 'next/router';
 import { WebsiteRow } from '~/types/websites';
 
 export function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
-  const [searchResults, setSearchResults] = useState<WebsiteRow[]>([]);
-  const router = useRouter();
-
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/websites?search=${encodeURIComponent(searchQuery.trim())}`);
-    }
-  };
+  const [searchResults, setSearchResults] = useState<Array<WebsiteRow>>([]);
 
   const handleSearchChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const query = e.target.value;

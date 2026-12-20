@@ -21,7 +21,7 @@ function ArrowRightIcon(props: React.ComponentPropsWithoutRef<'svg'>) {
 
 export function Newsletter() {
   const [website, setWebsite] = useState('');
-  const [formSubmitted, setFormSubmitted] = useState(false);
+  const [, setFormSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const validateWebsite = (url: string) => {

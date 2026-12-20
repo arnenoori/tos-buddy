@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 
 interface UseThemeProps {
   isDarkMode?: boolean
@@ -6,7 +6,7 @@ interface UseThemeProps {
 }
 
 interface ThemeProviderProps {
-  children?: any
+  children?: ReactNode
 }
 
 export const ThemeContext = createContext<UseThemeProps>({

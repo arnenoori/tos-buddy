@@ -1,14 +1,14 @@
 // api/favicon.ts
 // Handles favicon retrieval and storage
 // Make sure that you have set up a storage bucket named "favicons" in your Supabase project to store the favicon files.
-import fs from 'fs';
-import path from 'path';
-import https from 'https';
-import http from 'http';
+import fs from 'node:fs';
+import path from 'node:path';
+import https from 'node:https';
+import http from 'node:http';
 import { createClient } from '@supabase/supabase-js';
 import { config } from 'dotenv';
 import imagemagick from 'imagemagick';
-import stream from 'stream';
+import stream from 'node:stream';
 
 config();
 
