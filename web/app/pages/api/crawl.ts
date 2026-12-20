@@ -90,7 +90,7 @@ export async function getWebsiteData(initialUrl: string): Promise<{ websiteId: n
   // Fallback to domain name approach
   if (!siteName) {
     const domainParts = new URL(initialUrl).hostname.replace(/^www\./, '').split('.');
-    const domainName = domainParts.length > 2 ? domainParts[domainParts.length - 2] : domainParts[0];
+    const domainName = domainParts.length > 2 ? domainParts.at(-2) : domainParts[0];
     siteName = splitCamelCase(domainName);
   }
 
@@ -156,8 +156,8 @@ export default async function handler(req, res) {
   res.status(200).json({ message: 'Website data processed successfully', websiteData });
 }
 
-  async function updateWebsiteData(websiteId: number, parsedContent: any, initialUrl: string, requestUrl: string, siteName: string, normalizedUrl: string) {
-    const { data: websiteData, error: websiteError } = await supabase
+  async function updateWebsiteData(websiteId: number, parsedContent: { category?: string; summary?: string }, initialUrl: string, requestUrl: string, siteName: string, normalizedUrl: string) {
+    const { error: websiteError } = await supabase
       .from('websites')
       .select('*')
       .eq('id', websiteId)
@@ -171,7 +171,7 @@ export default async function handler(req, res) {
     await supabase
       .from('websites')
       .update({
-        slug: siteName.toLowerCase().replace(/\s+/g, '-'),
+        slug: siteName.toLowerCase().replaceAll(/\s+/g, '-'),
         category: parsedContent.category,
         website: initialUrl,
         normalized_url: normalizedUrl,
@@ -187,10 +187,10 @@ export default async function handler(req, res) {
 // Function to generate filename based on website name and document title
 function generateFilename(urlString: string, pageTitle: string): string {
   const urlObj = new URL(urlString);
-  let domainParts = urlObj.hostname.replace(/^(www\.)?/, '').split('.');
-  const siteName = domainParts.length > 2 ? domainParts[domainParts.length - 2] : domainParts[0];
+  const domainParts = urlObj.hostname.replace(/^(www\.)?/, '').split('.');
+  const siteName = domainParts.length > 2 ? domainParts.at(-2) : domainParts[0];
 
-  let label = pageTitle.split(' – ')[0].toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/(^_+|_+$)/g, '');
+  let label = pageTitle.split(' – ')[0].toLowerCase().replaceAll(/[^a-z0-9]+/g, '_').replaceAll(/(^_+|_+$)/g, '');
 
   if (label.includes('terms_of_service') || label.includes('terms')) {
     label = 'tos';
@@ -282,11 +282,12 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
             return;
           }
     
-          const tosLinks = await page.$$eval('a', (anchors: HTMLAnchorElement[]) =>
-            anchors
-              .filter(a => /terms|tos|privacy/i.test(a.textContent || '') || /terms|tos|privacy/i.test(a.href || ''))
-              .map(a => a.href)
-              .filter((link): link is string => link !== null)
+          const tosLinks = await page.$$eval('a', (anchors: Array<HTMLAnchorElement>) =>
+            anchors.flatMap((a) =>
+              /terms|tos|privacy/i.test(a.textContent || '') || /terms|tos|privacy/i.test(a.href || '')
+                ? [a.href]
+                : [],
+            )
           );
           for (const link of tosLinks) {
             await requestQueue.addRequest({ url: link, userData: { isTosPage: true } });

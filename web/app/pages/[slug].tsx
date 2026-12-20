@@ -1,6 +1,5 @@
-import dynamic from 'next/dynamic';
-import { IconChevronLeft, IconExternalLink } from '@supabase/ui';
-import { GetStaticPaths, GetStaticProps } from 'next';
+import { IconChevronLeft } from '@supabase/ui';
+import { GetStaticProps } from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
 import { Layout } from '~/components/Layout';
@@ -14,7 +13,7 @@ interface SimplifiedContent {
   summary: {
     [key: string]: string;
   };
-  potentialDangers: string[];
+  potentialDangers: Array<string>;
   overallAssessment: string;
 }
 
@@ -24,7 +23,9 @@ interface Props {
 }
 
 function WebsitePage({ website, termsOfService }: Props) {
-  if (!website) return <NotFound />;
+  if (!website) {
+    return <NotFound />;
+  }
 
   let simplifiedContent: SimplifiedContent | null = null;
   try {
@@ -198,10 +199,10 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
         website,
         termsOfService: Array.isArray(termsOfService) && termsOfService.length > 0 ? termsOfService[0] : null,
       },
-      revalidate: 18000, // In seconds - refresh every 5 hours
+      revalidate: 18_000, // In seconds - refresh every 5 hours
     };
-  } catch (err) {
-    console.error('Unexpected error in getStaticProps:', err);
+  } catch (error) {
+    console.error('Unexpected error in getStaticProps:', error);
     return { notFound: true };
   }
 };

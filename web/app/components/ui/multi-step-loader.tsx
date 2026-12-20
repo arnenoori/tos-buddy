@@ -43,7 +43,7 @@ const LoaderCore = ({
   loadingStates,
   value = 0,
 }: {
-  loadingStates: LoadingState[];
+  loadingStates: Array<LoadingState>;
   value?: number;
 }) => {
   return (
@@ -56,7 +56,7 @@ const LoaderCore = ({
           <motion.div
             key={index}
             initial={{ opacity: 0, y: -(value * 40) }}
-            animate={{ opacity: opacity, y: -(value * 40) }}
+            animate={{ opacity, y: -(value * 40) }}
             transition={{ duration: 0.5 }}
             style={{
               display: "flex",
@@ -100,7 +100,7 @@ export const MultiStepLoader = ({
   duration = 2000,
   loop = true,
 }: {
-  loadingStates: LoadingState[];
+  loadingStates: Array<LoadingState>;
   loading?: boolean;
   duration?: number;
   loop?: boolean;

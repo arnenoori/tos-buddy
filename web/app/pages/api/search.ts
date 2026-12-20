@@ -1,6 +1,5 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import supabase from '~/lib/supabase';
-import { WebsiteRow } from '~/types/websites';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET') {

@@ -176,7 +176,7 @@ module.exports = deepMerge(
       require('@tailwindcss/typography'),
       headlessuiPlugin,
       function ({ addBase, theme }) {
-        let allColors = {};
+        const allColors = {};
         Object.entries(theme('colors')).forEach(([key, value]) => {
           if (typeof value === 'object') {
             Object.entries(value).forEach(([subKey, subValue]) => {

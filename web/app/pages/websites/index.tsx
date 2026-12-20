@@ -27,15 +27,15 @@ export async function getStaticProps() {
     props: {
       websites: websites ?? [],
     },
-    revalidate: 18000, // In seconds - refresh every 5 hours
+    revalidate: 18_000, // In seconds - refresh every 5 hours
   };
 }
 
 interface Props {
-  websites: WebsiteRow[];
+  websites: Array<WebsiteRow>;
 }
 
-function classNames(...classes: string[]) {
+function classNames(...classes: Array<string>) {
   return classes.filter(Boolean).join(' ');
 }
 
@@ -84,13 +84,14 @@ function IntegrationWebsitesPage(props: Props) {
       return;
     }
 
-    searchWebsites().then((websites) => {
+    void searchWebsites().then((websites) => {
       if (websites) {
         setWebsites(websites);
       }
 
       setIsSearching(false);
     });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- searches on the debounced term, not on every keystroke of `search`
   }, [debouncedSearchTerm, selectedCategory, router]);
 
   useEffect(() => {
@@ -173,7 +174,7 @@ function IntegrationWebsitesPage(props: Props) {
                   <div className="py-1">
                     <Menu.Item>
                       {({ active }) => (
-                        <button
+                        <button type="button"
                           onClick={() => handleCategoryChange(null)}
                           className={classNames(
                             active ? 'bg-gray-100 text-gray-900' : 'text-gray-700',
@@ -187,7 +188,7 @@ function IntegrationWebsitesPage(props: Props) {
                     {Object.keys(categories).map((category) => (
                       <Menu.Item key={category}>
                         {({ active }) => (
-                          <button
+                          <button type="button"
                             onClick={() => handleCategoryChange(category)}
                             className={classNames(
                               active ? 'bg-gray-100 text-gray-900' : 'text-gray-700',
@@ -210,14 +211,14 @@ function IntegrationWebsitesPage(props: Props) {
           </div>
           
           <div className="flex justify-center mt-8">
-            <button
+            <button type="button"
               onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
               disabled={currentPage === 1}
               className="px-4 py-2 mx-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Previous
             </button>
-            <button
+            <button type="button"
               onClick={() => setCurrentPage((prev) => prev + 1)}
               disabled={currentPage * itemsPerPage >= websites.length}
               className="px-4 py-2 mx-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
