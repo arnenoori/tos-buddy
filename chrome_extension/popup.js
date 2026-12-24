@@ -1,94 +1,108 @@
-document.addEventListener('DOMContentLoaded', function () {
-    var sendUrlButton = document.getElementById('sendUrl');
-    var loadingIndicator = document.getElementById('loadingIndicator'); 
-    var addWebsiteButton = document.getElementById('addWebsite'); 
-    var confirmationMessage = document.getElementById('confirmationMessage'); 
+// The address comes from "host_permissions" in manifest.json. To use a local server, change it there, for example to
+// "http://localhost:3000/*", and reload the extension. Do not commit that change.
+const server = new URL(chrome.runtime.getManifest().host_permissions[0]).origin;
 
-    sendUrlButton.addEventListener('click', function() {
-        loadingIndicator.style.display = 'block'; 
+const byId = (id) => document.getElementById(id);
 
-        chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-            var currentTab = tabs[0];
-
-            console.log('Sending message to background script with URL:', currentTab.url);
-
-            chrome.runtime.sendMessage({url: currentTab.url}, function(response) {
-                loadingIndicator.style.display = 'none'; 
-
-                if (chrome.runtime.lastError) {
-                    console.error('Runtime error:', chrome.runtime.lastError.message);
-                    displayNoInfoMessage();
-                    return;
-                }
-
-                if (response && response.data) {
-                    console.log('Received response from background script:', response);
-                    const cleanedTitle = cleanTitle(currentTab.title) || currentTab.url;
-                    document.getElementById('websiteTitle').textContent = cleanedTitle;
-
-                    let responseData = response.data;
-
-                    responseData = responseData.substring(5).replace(/\n/g, '');
-
-                    try {
-                        const parsedData = JSON.parse(responseData);
-                        displayResponse(parsedData); 
-                        document.getElementById('apiResponseContainer').style.display = 'block'; 
-                    } catch (e) {
-                        console.error('Error parsing JSON:', e);
-                        displayNoInfoMessage();
-                    }
-                } else {
-                    console.error('Failed to receive response from background script.');
-                    displayNoInfoMessage();
-                }
-            });
-        });
-    });
-
-    addWebsiteButton.addEventListener('click', function() {
-        confirmationMessage.style.display = 'block';
-        setTimeout(() => {
-            confirmationMessage.style.display = 'none';
-        }, 3000); 
-    });
-});
-
-function cleanTitle(title) {
-    if (!title) return '';
-    return title.replace(/^\(\d+\)\s*/, '');
+/** The part of the address we may send, without the page someone is on, or null when it is not a public website. */
+function publicOrigin(address) {
+    if (!/^https?:/.test(address ?? '')) return null;
+    const { hostname, origin } = new URL(address);
+    const isPrivate = !hostname.includes('.') || /^[\d.]+$/.test(hostname) || /\.(local|internal|localhost)$/.test(hostname);
+    return isPrivate ? null : origin;
 }
 
-function displayResponse(data) {
-    if (!data) {
-        console.error('Invalid data format:', data);
-        return;
+function show(state, title = '') {
+    for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== state;
+    byId('title').textContent = title;
+    byId('title').hidden = !title;
+}
+
+function post(path, origin, seconds) {
+    return fetch(server + path, {
+        body: JSON.stringify({ url: origin }),
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        signal: AbortSignal.timeout(seconds * 1000),
+    });
+}
+
+function element(tag, text) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+}
+
+function showSummary({ name, page, readOn, risks, sections, verdict }) {
+    byId('verdict').textContent = verdict;
+    byId('risks').replaceChildren(...risks.map((risk) => element('li', risk)));
+    byId('sections').replaceChildren(
+        ...sections.map(({ text, title }) => {
+            const details = document.createElement('details');
+            details.append(element('summary', title), element('p', text));
+            return details;
+        }),
+    );
+    byId('page').href = new URL(page, server).href;
+    byId('readOn').textContent = new Date(readOn).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+    show('found', name);
+}
+
+async function lookUp(origin) {
+    const { host } = new URL(origin);
+    show('loading', host);
+    try {
+        const response = await post('/api/summaryTos', origin, 15);
+        // Anything that is not our own JSON, such as a sign-in page of a hotel network, lands in the catch below.
+        const answer = await response.json();
+        if (response.ok) showSummary(answer);
+        else if (response.status === 404 && answer.message) show('missing', host);
+        else show('failed', host);
+    } catch {
+        show('failed', host);
     }
-
-    const summary = data.summary || {};
-    const potentialDangers = data.potentialDangers || [];
-    const overallAssessment = data.overallAssessment || 'No overall assessment available.';
-
-    const apiResponseElement = document.getElementById('apiResponse');
-    apiResponseElement.innerHTML = ''; 
-
-    const summarySection = document.createElement('div');
-    summarySection.innerHTML = '<strong>Summary:</strong><br>' + 
-        Object.entries(summary).map(([key, value]) => `<strong>${key}:</strong> ${value}`).join('<br>');
-
-    const potentialDangersSection = document.createElement('div');
-    potentialDangersSection.innerHTML = '<strong>Potential Dangers:</strong><br>' + potentialDangers.join('<br>');
-
-    const overallAssessmentSection = document.createElement('div');
-    overallAssessmentSection.innerHTML = '<strong>Overall Assessment:</strong><br>' + overallAssessment;
-
-    apiResponseElement.appendChild(summarySection);
-    apiResponseElement.appendChild(potentialDangersSection);
-    apiResponseElement.appendChild(overallAssessmentSection);
 }
 
-function displayNoInfoMessage() {
-    const apiResponseElement = document.getElementById('apiResponse');
-    apiResponseElement.innerHTML = '<strong>No information is available about this site.</strong>';
-    document.getElementById('apiResponseContainer').style.display = 'block';
+async function addWebsite(origin) {
+    const button = byId('add');
+    // aria-disabled instead of disabled keeps the keyboard focus on the button.
+    if (button.ariaDisabled === 'true') return;
+    const say = (text, isError) => {
+        byId('addMessage').textContent = text;
+        byId('addMessage').classList.toggle('error', isError);
+    };
+
+    button.ariaDisabled = 'true';
+    button.textContent = 'Adding…';
+    say('This can take up to a minute. Keep this window open to see the result.', false);
+
+    const fallback = 'We could not add this website. Try again later.';
+    try {
+        const response = await post('/api/findTos', origin, 120);
+        if (response.ok) {
+            button.hidden = true;
+            say('Sent. The summary will show here once it is published.', false);
+            return;
+        }
+        const answer = await response.json();
+        say(typeof answer.message === 'string' && answer.message ? answer.message : fallback, true);
+    } catch {
+        say(fallback, true);
+    }
+    button.ariaDisabled = 'false';
+    button.textContent = 'Add this website';
+}
+
+const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+const origin = publicOrigin(tab?.url);
+if (origin) {
+    byId('add').addEventListener('click', () => addWebsite(origin));
+    byId('retry').addEventListener('click', () => {
+        byId('title').focus();
+        void lookUp(origin);
+    });
+    await lookUp(origin);
+} else {
+    show('blank');
 }

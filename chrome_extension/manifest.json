@@ -1,28 +1,15 @@
 {
   "manifest_version": 3,
   "name": "TOS Buddy",
-  "version": "0.1.0",
-  "description": "TOS Buddy is a chrome extension that helps users understand and control their privacy on the internet. It tells users if a website's terms of service are good or bad and warns them about privacy risks. The extension also keeps track of what personal information users share with websites.",
+  "version": "0.2.0",
+  "description": "Short, plain summaries of the terms and privacy policy of the website you are on.",
   "author": "Arne Noori & Connor O'Brien",
   "permissions": [
-    "activeTab",
-    "tabs"
+    "activeTab"
   ],
   "host_permissions": [
-    "*://tosbuddy.com/*",
-    "http://localhost/*",
-    "http://127.0.0.1/*"
+    "https://tosbuddy.com/*"
   ],
-  "content_scripts": [
-    {
-      "matches": ["http://*/*"],
-      "js": ["content.js"],
-      "css": ["content.css"]
-    }
-  ],
-  "background": {
-    "service_worker": "background.js"
-  },
   "action": {
     "default_icon": {
       "16": "assets/images/icon16.png",

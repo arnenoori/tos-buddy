@@ -54,17 +54,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return;
   }
 
-  // The released extension cuts the first five characters off and parses the rest, so keep the "json\n" in front.
-  res.status(200).send(
-    `json\n${JSON.stringify({
-      overallAssessment: site.verdict,
-      potentialDangers: site.risks.map((risk) => risk.text),
-      summary: {
-        CancellationAndTermination: site.termination.text,
-        DataCollection: site.dataCollection.text,
-        LimitationsOfLiability: site.liability.text,
-        UserRights: site.userRights.text,
-      },
-    })}`,
-  );
+  // The extension shows these fields as they are. `page` is a path on this site, so links stay right when pages move.
+  res.status(200).json({
+    name: site.name,
+    page: `/${encodeURIComponent(site.name)}`,
+    readOn: site.readOn,
+    risks: site.risks.map((risk) => risk.text),
+    sections: [
+      { text: site.dataCollection.text, title: 'What they collect' },
+      { text: site.userRights.text, title: 'Your rights' },
+      { text: site.liability.text, title: 'If something goes wrong' },
+      { text: site.termination.text, title: 'Leaving' },
+    ],
+    verdict: site.verdict,
+  });
 }

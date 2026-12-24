@@ -1,96 +1,208 @@
-body, button {
-    font-family: 'Arial', sans-serif;
-    margin: 0;
-    padding: 0;
+:root {
+    --ink: #023557;
+    --ink-hover: #0a4a75;
+    --text: #3f5568;
+    --quiet: #5b7083;
+    --line: #d9e6ec;
+    --teal: #3bcebc;
+    --teal-deep: #0f766e;
+    --error: #b42318;
 }
 
-.popup-container {
-    width: 400px;
-    max-width: 100%;
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    width: 380px;
+    /* The short states share one height, so the popup does not resize between them. */
+    min-height: 276px;
+    margin: 0;
+    background: #fff;
+    color: var(--text);
+    font: 15px/1.6 Inter, system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    font-weight: 600;
+}
+
+main {
     padding: 20px;
-    background-color: #f4f4f4;
-    color: #333;
-    box-sizing: border-box;
-    overflow: hidden;
-    border-radius: 10px;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
-.popup-header {
-    text-align: center;
-    margin-bottom: 20px;
-}
-
-.popup-header .logo {
-    width: 48px;
-}
-
-.popup-main {
-    text-align: center;
-}
-
-.send-url-button, .add-website-button {
-    background-color: #007cba;
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    cursor: pointer;
-    border-radius: 5px;
-    margin-bottom: 20px;
-    transition: background-color 0.3s ease;
-}
-
-.send-url-button:hover, .add-website-button:hover {
-    background-color: #005792;
-}
-
-.api-response {
-    display: none;
-    text-align: left;
-    padding: 15px;
-    background-color: #fff;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    word-wrap: break-word;
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-    word-break: break-word;
-    overflow: hidden;
-    font-size: 14px;
-    max-width: 100%;
-    box-sizing: border-box;
-    margin-top: 20px;
-}
-
-.website-title {
-    text-align: center;
-    font-size: 20px;
-    font-weight: bold;
-    margin-bottom: 10px;
-}
-
-#apiResponse {
+h1,
+h2 {
     margin: 0;
-    padding: 0;
-    line-height: 1.6;
+    color: var(--ink);
+    font-family: 'DM Sans', system-ui, sans-serif;
+    font-weight: 700;
+    line-height: 1.25;
 }
 
-.popup-footer {
-    text-align: center;
-    margin-top: 20px;
-    font-size: 0.8em;
-    color: #666;
+h1 {
+    margin-bottom: 8px;
+    font-size: 24px;
+    letter-spacing: -0.02em;
+    outline: none;
 }
 
-.loading-indicator {
-    color: #007cba;
-    text-align: center;
+h2 {
     margin-top: 20px;
     font-size: 16px;
 }
 
-.confirmation-message {
-    color: green;
-    font-weight: bold;
+p {
+    margin: 0;
+}
+
+ul {
+    margin: 8px 0 20px;
+    padding: 0;
+    list-style: none;
+}
+
+li {
+    position: relative;
+    padding-left: 16px;
+}
+
+li + li {
     margin-top: 10px;
+}
+
+li::before {
+    position: absolute;
+    top: 9px;
+    left: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--teal);
+    content: '';
+}
+
+#sections {
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+details {
+    border-top: 1px solid var(--line);
+}
+
+summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    border-radius: 6px;
+    color: var(--ink);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+summary::after {
+    width: 7px;
+    height: 7px;
+    margin: 0 4px;
+    border: solid var(--quiet);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+    content: '';
+}
+
+details[open] summary::after {
+    transform: translateY(2px) rotate(225deg);
+}
+
+details p {
+    padding: 4px 0 14px;
+}
+
+button {
+    height: 44px;
+    margin-top: 16px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s, transform 0.15s;
+}
+
+button:hover {
+    background: var(--ink-hover);
+}
+
+button:active {
+    transform: scale(0.97);
+}
+
+button[aria-disabled='true'] {
+    background: var(--quiet);
+    cursor: default;
+    transform: none;
+}
+
+a {
+    border-radius: 4px;
+    color: var(--ink);
+    font-weight: 600;
+    text-underline-offset: 3px;
+}
+
+a:hover,
+summary:hover {
+    color: var(--teal-deep);
+}
+
+:is(a, button, summary):focus-visible {
+    outline: 2px solid var(--teal-deep);
+    outline-offset: 2px;
+}
+
+.message {
+    margin-top: 12px;
+}
+
+.message.error {
+    color: var(--error);
+}
+
+.quiet {
+    margin-top: 8px;
+    color: var(--quiet);
+    font-size: 13px;
+}
+
+/* Most answers come back before this shows, so the text does not flash by. */
+.late {
+    animation: appear 0s 0.2s both;
+}
+
+@keyframes appear {
+    from {
+        visibility: hidden;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button {
+        transition: none;
+    }
 }

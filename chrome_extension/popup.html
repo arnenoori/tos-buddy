@@ -2,30 +2,47 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TOS Buddy</title>
-    <link rel="stylesheet" type="text/css" href="popup.css">
-    <script src="popup.js" defer></script>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" type="module"></script>
 </head>
 <body>
-    <div class="popup-container">
-        <header class="popup-header">
-            <img src="assets/images/icon48.png" alt="TOS Buddy Logo" class="logo">
-            <h1>TOS Buddy</h1>
-        </header>
-        <main class="popup-main">
-            <button id="sendUrl" class="send-url-button">Analyze Privacy</button>
-            <div id="loadingIndicator" class="loading-indicator" style="display: none;">Loading...</div>
-            <div id="apiResponseContainer" class="api-response">
-                <h2 id="websiteTitle" class="website-title"></h2>
-                <div id="apiResponse"></div>
-            </div>
-        </main>
-        <footer class="popup-footer">
-            <button id="addWebsite" class="add-website-button">Add website</button>
-            <div id="confirmationMessage" class="confirmation-message" style="display: none;">Website sent for processing</div>
-            <p>TOS Buddy. All rights reserved.</p>
-        </footer>
-    </div>
+    <header>
+        <img src="assets/images/icon128.png" alt="" width="28" height="28">
+        TOS Buddy
+    </header>
+
+    <!-- popup.js shows one of the sections below at a time -->
+    <main>
+        <h1 id="title" tabindex="-1" hidden></h1>
+
+        <section id="blank" hidden>
+            <p>Open a website to see its summary.</p>
+        </section>
+
+        <section id="loading" hidden>
+            <p class="late" role="status">Looking for a summary…</p>
+        </section>
+
+        <section id="missing" hidden>
+            <p>We have no summary for this website yet.</p>
+            <button id="add" type="button">Add this website</button>
+            <p id="addMessage" class="message" role="status"></p>
+        </section>
+
+        <section id="failed" hidden>
+            <p role="alert">We could not reach TOS Buddy. Check your connection and try again.</p>
+            <button id="retry" type="button">Try again</button>
+        </section>
+
+        <section id="found" hidden>
+            <p id="verdict"></p>
+            <h2>Worth knowing</h2>
+            <ul id="risks"></ul>
+            <div id="sections"></div>
+            <p><a id="page" target="_blank">Full summary with sources</a></p>
+            <p class="quiet">This is a summary, not legal advice. We read the terms and privacy policy on <span id="readOn"></span>.</p>
+        </section>
+    </main>
 </body>
 </html>
