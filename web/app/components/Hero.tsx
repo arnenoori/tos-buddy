@@ -7,7 +7,7 @@ export function Hero({ count }: { count: number }) {
     <div className="relative pb-28 pt-16 sm:pb-36 sm:pt-28">
       <BackgroundImage className="-top-24 bottom-0" />
       <Container className="relative">
-        <h1 className="max-w-3xl text-[2.6rem] leading-[1.05] tracking-tight sm:text-7xl">
+        <h1 className="max-w-3xl text-[min(2.6rem,13vw)] leading-[1.05] tracking-tight sm:text-[min(4.5rem,13vw)]">
           Terms of service, made easy to understand
         </h1>
         <p className="mt-6 max-w-2xl text-xl leading-relaxed text-ink">
