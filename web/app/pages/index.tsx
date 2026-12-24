@@ -5,7 +5,8 @@ import { type SiteCard, sites, toCard } from '~/lib/sites'
 import MainLayout from './(main)/layout'
 
 export function getStaticProps() {
-  return { props: { count: sites.length, featured: sites.slice(0, 3).map((site) => toCard(site)) } }
+  const newest = sites.toSorted((a, b) => b.readOn.localeCompare(a.readOn))
+  return { props: { count: sites.length, featured: newest.slice(0, 3).map((site) => toCard(site)) } }
 }
 
 export default function Home({ count, featured }: { count: number; featured: Array<SiteCard> }) {
