@@ -2,7 +2,7 @@
 // Handles the main crawling functionality, orchestrating the different parts of the API.
 import { PlaywrightCrawler, RequestQueue } from 'crawlee';
 import axios from 'axios';
-import { processContent } from '~/lib/summarization';
+import { processContent, toStoredText } from '~/lib/summarization';
 import { createClient } from '@supabase/supabase-js';
 import { config } from 'dotenv';
 import { WebsiteRow } from '~/types/websites';
@@ -238,10 +238,12 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
 
   console.log('Starting ToS crawling for URL:', url);
   const requestQueue = await RequestQueue.open();
+  let summarized = false;
+  let failure: Error | undefined;
 
   const crawler = new PlaywrightCrawler({
     requestQueue,
-    requestHandlerTimeoutSecs: 60, // Corrected property name
+    requestHandlerTimeoutSecs: 240, // Leaves room for two 60 second summary attempts and the wait between them
 
     async requestHandler({ request, page, enqueueLinks }) {
       try {
@@ -255,17 +257,12 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
           const isTosPage = tosKeywords.some(keyword => textContent.toLowerCase().includes(keyword));
     
           if (isTosPage) {
-            const processedContent = await processContent(textContent);
+            const summary = await processContent(textContent);
+            summarized = true;
             const filename = generateFilename(request.url, pageTitle);
-            await saveToTextFile(filename, textContent, processedContent, websiteId, request.url);
+            await saveToTextFile(filename, textContent, toStoredText(summary), websiteId, request.url);
             console.log(`Saved ToS text content to ${filename}`);
-            try {
-              const parsedContent = JSON.parse(processedContent);
-              await updateWebsiteData(websiteId, parsedContent, url, request.url, siteName, url);
-            } catch (jsonError) {
-              console.error('Error parsing processed content JSON:', jsonError.message);
-              console.error('Processed content:', processedContent);
-            }
+            await updateWebsiteData(websiteId, { summary: summary.overallAssessment }, url, request.url, siteName, url);
           } else {
             console.log('Page does not contain ToS content, skipping:', request.url);
           }
@@ -295,6 +292,7 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
         }
       } catch (error) {
         console.error(`Error processing request ${request.url}:`, error.message);
+        failure = error;
       }
     }, 
 
@@ -326,5 +324,9 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
     } else {
       console.log('No ToS URL found through Google search');
     }
+  }
+
+  if (failure && !summarized) {
+    throw failure;
   }
 }
