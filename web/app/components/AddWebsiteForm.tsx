@@ -82,7 +82,7 @@ export function AddWebsiteForm() {
           Add
         </Button>
       </div>
-      <p id={`${id}-status`} role="status" className={clsx('mt-3 min-h-[3.25rem]', status.kind === 'error' && 'text-error')}>
+      <p id={`${id}-status`} role="status" className={clsx('mt-3 empty:mt-0', status.kind === 'error' && 'text-error')}>
         {status.kind === 'sending' && 'Looking for their terms. This can take up to a minute.'}
         {status.kind === 'error' && status.message}
         {status.kind === 'done' && (

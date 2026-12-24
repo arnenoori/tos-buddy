@@ -37,7 +37,8 @@ export function toCard({ category, description, name, readOn, slug }: Site): Sit
 
 /** Finds the site behind any address on it: `https://open.spotify.com/x` is Spotify. */
 export function findSiteByUrl(address: string): Site | undefined {
-  const host = new URL(address.includes('://') ? address : `https://${address}`).hostname
+  const typed = address.trim()
+  const host = new URL(/^[a-z][\d+.a-z-]*:\/\//i.test(typed) ? typed : `https://${typed}`).hostname.replace(/\.$/, '')
   return sites.find((site) =>
     [new URL(site.url).hostname.replace(/^www\./, ''), ...(site.otherHosts ?? [])].some(
       (known) => host === known || host.endsWith(`.${known}`),
