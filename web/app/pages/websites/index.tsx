@@ -1,6 +1,6 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Layout } from '~/components/Layout';
 import SectionContainer from '~/components/SectionContainer';
 import WebsiteTileGrid from '~/components/WebsiteTileGrid';
@@ -12,10 +12,18 @@ const pageButton =
   'px-4 py-2 mx-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-900 disabled:opacity-50 disabled:cursor-not-allowed';
 
 export function getStaticProps() {
-  return { props: { sites: sites.map((site) => toCard(site)) } };
+  const categories = [...new Set(sites.map((site) => site.category))].toSorted();
+  return { props: { categories, sites: sites.map((site) => toCard(site)) } };
 }
 
-export default function WebsitesPage({ sites: allSites }: { sites: Array<SiteCard> }) {
+interface Props {
+  categories: Array<string>;
+  sites: Array<SiteCard>;
+}
+
+export default function WebsitesPage({ categories, sites: allSites }: Props) {
+  const searchBox = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -26,7 +34,11 @@ export default function WebsitesPage({ sites: allSites }: { sites: Array<SiteCar
   );
   const pageCount = Math.ceil(found.length / SITES_PER_PAGE);
   const firstOnPage = (currentPage - 1) * SITES_PER_PAGE;
-  const categories = [...new Set(allSites.map((site) => site.category))].toSorted();
+
+  const showPage = (page: number) => {
+    setCurrentPage(page);
+    list.current?.focus();
+  };
 
   return (
     <Layout>
@@ -42,6 +54,7 @@ export default function WebsitesPage({ sites: allSites }: { sites: Array<SiteCar
       <SectionContainer>
         <div className="mb-10 flex flex-col gap-4 sm:flex-row">
           <input
+            ref={searchBox}
             type="search"
             aria-label="Search websites"
             placeholder="Search websites"
@@ -69,7 +82,9 @@ export default function WebsitesPage({ sites: allSites }: { sites: Array<SiteCar
         </div>
 
         {found.length > 0 ? (
-          <WebsiteTileGrid sites={found.slice(firstOnPage, firstOnPage + SITES_PER_PAGE)} />
+          <div ref={list} tabIndex={-1} aria-label={`Websites, page ${currentPage} of ${pageCount}`} role="region" className="focus:outline-none">
+            <WebsiteTileGrid sites={found.slice(firstOnPage, firstOnPage + SITES_PER_PAGE)} />
+          </div>
         ) : (
           <div role="status" className="border-t border-gray-200 py-10 text-lg text-gray-900">
             <p>
@@ -78,7 +93,10 @@ export default function WebsitesPage({ sites: allSites }: { sites: Array<SiteCar
             </p>
             <p className="mt-2">
               {category ? (
-                <button type="button" onClick={() => setCategory('')} className="font-semibold text-blue-900 underline">
+                <button type="button" onClick={() => {
+                    setCategory('');
+                    searchBox.current?.focus();
+                  }} className="font-semibold text-blue-900 underline">
                   Look in all categories
                 </button>
               ) : (
@@ -91,11 +109,14 @@ export default function WebsitesPage({ sites: allSites }: { sites: Array<SiteCar
         )}
 
         {pageCount > 1 && (
-          <div className="mt-8 flex justify-center">
-            <button type="button" onClick={() => setCurrentPage(currentPage - 1)} disabled={currentPage === 1} className={pageButton}>
+          <div className="mt-8 flex items-center justify-center">
+            <button type="button" onClick={() => showPage(currentPage - 1)} disabled={currentPage === 1} className={pageButton}>
               Previous
             </button>
-            <button type="button" onClick={() => setCurrentPage(currentPage + 1)} disabled={currentPage === pageCount} className={pageButton}>
+            <span>
+              Page {currentPage} of {pageCount}
+            </span>
+            <button type="button" onClick={() => showPage(currentPage + 1)} disabled={currentPage === pageCount} className={pageButton}>
               Next
             </button>
           </div>
