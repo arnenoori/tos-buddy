@@ -2,8 +2,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from 'dotenv';
 import OpenAI from 'openai';
-import fs from 'node:fs';
-import path from 'node:path';
 
 config();
 
@@ -77,63 +75,6 @@ async function processWithOpenAI(content: string) {
   }
 }
 
-async function createBatchFile(contents: Array<string>) {
-  const batchFilePath = path.join(__dirname, 'batch_input.jsonl');
-  const batchFile = fs.createWriteStream(batchFilePath);
-
-  contents.forEach((content, index) => {
-    const request = {
-      custom_id: `request-${index}`,
-      method: "POST",
-      url: "/v1/chat/completions",
-      body: {
-        model: "gpt-4o",
-        messages: [
-          { role: "system", content: "You are a helpful assistant." },
-          { role: "user", content: TOS_PROMPT.replace("{content}", content) }
-        ],
-        max_tokens: 1000
-      }
-    };
-    batchFile.write(JSON.stringify(request) + '\n');
-  });
-
-  batchFile.end();
-  return batchFilePath;
-}
-
-async function processBatch(contents: Array<string>) {
-  const batchFilePath = await createBatchFile(contents);
-  const batchInputFile = await openai.files.create({
-    file: fs.createReadStream(batchFilePath),
-    purpose: 'batch'
-  });
-
-  const batch = await openai.batches.create({
-    input_file_id: batchInputFile.id,
-    endpoint: "/v1/chat/completions",
-    completion_window: "24h",
-    metadata: { description: "ToS update job" }
-  });
-
-  return batch.id;
-}
-
-async function getBatchResults(batchId: string) {
-  const batch = await openai.batches.retrieve(batchId);
-  if (batch.status === 'completed') {
-    const outputFileId = batch.output_file_id;
-    const response = await openai.files.content(outputFileId);
-    const content = await response.text(); // Ensure the content is read as text
-    const batchOutputFilePath = path.join(__dirname, 'batch_output.jsonl');
-    fs.writeFileSync(batchOutputFilePath, content);
-    return batchOutputFilePath;
-  } else {
-    console.error("Batch processing not completed yet.");
-    return null;
-  }
-}
-
 export async function processContent(content: string) {
   try {
     return await processWithAnthropic(content);
@@ -145,35 +86,5 @@ export async function processContent(content: string) {
       console.error('Error processing content with Anthropic:', error.message);
       return "{}";
     }
-  }
-}
-
-export async function processBatchContent(contents: Array<string>) {
-  const batchId = await processBatch(contents);
-  console.log(`Batch created with ID: ${batchId}`);
-
-  // Wait for batch to complete (this can be improved with a more robust waiting mechanism)
-  await new Promise(resolve => setTimeout(resolve, 60 * 60 * 1000)); // Wait for 1 hour
-
-  const batchOutputFilePath = await getBatchResults(batchId);
-  if (batchOutputFilePath) {
-    const results = [];
-    const lines = fs.readFileSync(batchOutputFilePath, 'utf8').split('\n');
-    for (const line of lines) {
-      if (line.trim()) {
-        const result = JSON.parse(line);
-        const jsonMatch = result.response.body.match(/```([\s\S]*)```/);
-        if (jsonMatch) {
-          results.push(jsonMatch[1].trim());
-        } else {
-          console.error("Error: Unable to extract JSON from the processed content.");
-          results.push("{}");
-        }
-      }
-    }
-    return results;
-  } else {
-    console.error("Error retrieving batch results.");
-    return [];
   }
 }
