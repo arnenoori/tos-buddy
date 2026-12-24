@@ -42,6 +42,9 @@ browser: `bunx playwright install chromium`.
 1. Open `chrome://extensions` and turn on Developer mode.
 2. Click "Load unpacked" and pick the `chrome_extension` folder.
 
+It asks tosbuddy.com. To use your own copy of the site, change `host_permissions` in `chrome_extension/manifest.json` to
+`http://localhost:3000/*` and reload the extension. Do not commit that change.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
