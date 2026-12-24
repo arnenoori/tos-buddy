@@ -234,10 +234,12 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
   const crawlConfig = new Configuration({ persistStorage: false });
   const requestQueue = await RequestQueue.open(null, { config: crawlConfig });
   let pageCount = 0;
-  const addPage = async (pageUrl: string, isTosPage: boolean) => {
-    if (pageCount < MAX_PAGES && isPublicUrl(pageUrl)) {
-      pageCount++;
-      await requestQueue.addRequest({ url: pageUrl, userData: { isTosPage } });
+  const addPage = async (pageUrl: string, isTosPage: boolean, maxPages = MAX_PAGES) => {
+    if (pageCount < maxPages && isPublicUrl(pageUrl)) {
+      const { wasAlreadyPresent } = await requestQueue.addRequest({ url: pageUrl, userData: { isTosPage } });
+      if (!wasAlreadyPresent) {
+        pageCount++;
+      }
     }
   };
 
@@ -299,12 +301,17 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
           const tosLinks = await page.$$eval('a', (anchors: Array<HTMLAnchorElement>) =>
             anchors.flatMap((a) =>
               /terms|tos|privacy/i.test(a.textContent || '') || /terms|tos|privacy/i.test(a.href || '')
-                ? [a.href]
+                ? [{ href: a.href, label: `${a.textContent} ${a.href}` }]
                 : [],
             )
           );
-          for (const link of new Set(tosLinks)) {
-            await addPage(link, true);
+          // "tos" also matches "photos", so open the likely terms pages before the page limit is used up.
+          const rank = ({ label }: { label: string }) =>
+            /\b(terms|tos|agreement)\b/i.test(label) ? 0 : /privacy/i.test(label) ? 1 : 2;
+          tosLinks.sort((a, b) => rank(a) - rank(b));
+          for (const { href } of tosLinks) {
+            // Keeps one page free for the Google result.
+            await addPage(href, true, MAX_PAGES - 1);
           }
         }
       } catch (error) {

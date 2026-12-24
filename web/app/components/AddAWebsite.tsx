@@ -22,6 +22,8 @@ const validate = (values: FormValues) => {
   return errors;
 };
 
+const SUBMIT_ERROR = 'Something went wrong. Please try again later.';
+
 const loadingStates = [
   { text: 'Crawling for terms of service...' },
   { text: 'Pulled terms of service...' },
@@ -32,8 +34,10 @@ const loadingStates = [
 export default function AddAWebsite({ supabase }: { supabase: SupabaseClient }) {
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const handleFormSubmit = async (values: FormValues) => {
+    setErrorMessage('');
     setLoading(true);
     try {
       const response = await fetch('/api/findTos', {
@@ -48,9 +52,12 @@ export default function AddAWebsite({ supabase }: { supabase: SupabaseClient }) 
         setFormSubmitted(true);
       } else {
         console.error('Error submitting form:', response.statusText);
+        const answer = await response.json().catch(() => null);
+        setErrorMessage(answer?.message ?? SUBMIT_ERROR);
       }
     } catch (error) {
       console.error('Error submitting form:', error);
+      setErrorMessage(SUBMIT_ERROR);
     } finally {
       setLoading(false);
     }
@@ -90,7 +97,11 @@ export default function AddAWebsite({ supabase }: { supabase: SupabaseClient }) 
             </div>
           )}
         </Form>
-        {formSubmitted}
+        {errorMessage && (
+          <p role="alert" className="relative z-10 mt-4 text-sm text-red-400">
+            {errorMessage}
+          </p>
+        )}
         <MultiStepLoader loadingStates={loadingStates} loading={loading} duration={2000} />
       </div>
       <BackgroundBeams />
