@@ -9,6 +9,7 @@ const BUSY_RETRY_SECONDS = 30;
 
 const checkRateLimit = createRateLimiter({ limit: 5, maxClients: 10_000, windowMs: 10 * 60 * 1000 });
 let runningCrawls = 0;
+const crawlingClients = new Set<string>();
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -29,14 +30,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return;
   }
 
-  if (runningCrawls >= MAX_CONCURRENT_CRAWLS) {
+  // The scripts in web/scripts send many websites in a row to the development server.
+  const client = process.env.NODE_ENV === 'development' ? null : getClient(req);
+
+  if (runningCrawls >= MAX_CONCURRENT_CRAWLS || crawlingClients.has(client)) {
     res.setHeader('Retry-After', BUSY_RETRY_SECONDS);
     res.status(429).json({ message: 'Too many websites are being processed. Try again in a minute.' });
     return;
   }
 
-  // The scripts in web/scripts send many websites in a row to the development server.
-  const waitSeconds = process.env.NODE_ENV === 'development' ? 0 : checkRateLimit(getClient(req));
+  const waitSeconds = client === null ? 0 : checkRateLimit(client);
   if (waitSeconds > 0) {
     res.setHeader('Retry-After', waitSeconds);
     res.status(429).json({ message: 'Too many requests. Try again in a few minutes.' });
@@ -44,6 +47,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   runningCrawls++;
+  if (client !== null) {
+    crawlingClients.add(client);
+  }
   try {
     try {
       await resolvePublicAddress(hostname);
@@ -68,5 +74,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.status(500).json({ message: 'Failed to crawl ToS' });
   } finally {
     runningCrawls--;
+    crawlingClients.delete(client);
   }
 }

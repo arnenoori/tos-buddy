@@ -1,6 +1,7 @@
 // Handles the main crawling functionality, used by api/findTos.
 import { Configuration, PlaywrightCrawler, RequestQueue } from 'crawlee';
 import axios from 'axios';
+import type { Page } from 'playwright';
 import { startPublicProxy } from '~/lib/public-proxy';
 import { fetchPublicText, parsePublicUrl } from '~/lib/safe-url';
 import { processContent } from '~/lib/summarization';
@@ -11,11 +12,13 @@ import { WebsiteRow } from '~/types/websites';
 config();
 
 const MAX_PAGES = 10;
-const MAX_CRAWL_MS = 120_000;
+const MAX_CRAWL_MS = 240_000;
+const MAX_TEXT_LENGTH = 1_000_000;
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
-async function saveToTextFile(filename: string, content: string, processedContent: string, websiteId: number, tosUrl: string): Promise<void> {
+async function saveToTextFile(filename: string, content: string, processedContent: string, websiteId: number, tosUrl: string): Promise<boolean> {
   const { data: uploadData, error: uploadError } = await supabase.storage
     .from('terms_of_service')
     .upload(filename, content, {
@@ -25,7 +28,7 @@ async function saveToTextFile(filename: string, content: string, processedConten
 
   if (uploadError) {
     console.error('Error uploading ToS file to Supabase Storage:', uploadError.message);
-    return;
+    return false;
   }
 
   console.log('ToS file uploaded to Supabase Storage:', uploadData);
@@ -46,9 +49,11 @@ async function saveToTextFile(filename: string, content: string, processedConten
 
   if (error) {
     console.error('Error inserting ToS data into Supabase:', error.message);
-  } else {
-    console.log('ToS data inserted into Supabase:', data);
+    return false;
   }
+
+  console.log('ToS data inserted into Supabase:', data);
+  return true;
 }
 
 export async function getWebsiteData(initialUrl: string): Promise<{ websiteId: number; siteName: string } | null> {
@@ -193,6 +198,7 @@ async function searchTosWithGoogle(website: string): Promise<string | null> {
 
   try {
     const response = await axios.get('https://www.googleapis.com/customsearch/v1', {
+      timeout: 10_000,
       params: {
         key: apiKey,
         cx: searchEngineId,
@@ -220,6 +226,8 @@ async function searchTosWithGoogle(website: string): Promise<string | null> {
 
 export async function crawlTos(websiteData: { websiteId: number; siteName: string; url: string }) {
   const { websiteId, siteName, url } = websiteData;
+  let hasSummary = false;
+  let timedOut = false;
 
   console.log('Starting ToS crawling for URL:', url);
   // A queue of its own, so that crawls running side by side do not pick up each other's pages.
@@ -243,6 +251,7 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
       },
     },
     maxRequestRetries: 1,
+    preNavigationHooks: [({ page }) => closeWhenTooLarge(page)],
     requestQueue,
     requestHandlerTimeoutSecs: 60, // Corrected property name
 
@@ -251,7 +260,7 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
         if (request.userData.isTosPage) {
           console.log('Processing ToS page:', request.url);
           const pageTitle = await page.title();
-          const textContent = await page.evaluate(() => document.body.innerText);
+          const textContent = await page.evaluate((max) => document.body.innerText.slice(0, max), MAX_TEXT_LENGTH);
     
           // Check if the page content contains common ToS keywords
           const tosKeywords = ['terms of service', 'terms and conditions', 'user agreement'];
@@ -260,8 +269,10 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
           if (isTosPage) {
             const processedContent = await processContent(textContent);
             const filename = generateFilename(request.url, pageTitle);
-            await saveToTextFile(filename, textContent, processedContent, websiteId, request.url);
-            console.log(`Saved ToS text content to ${filename}`);
+            if (await saveToTextFile(filename, textContent, processedContent, websiteId, request.url)) {
+              hasSummary = true;
+              console.log(`Saved ToS text content to ${filename}`);
+            }
             try {
               const parsedContent = JSON.parse(processedContent);
               await updateWebsiteData(websiteId, parsedContent, url, request.url, siteName, url);
@@ -306,42 +317,69 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
     },
   }, crawlConfig);
 
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    console.error('Crawl took too long, stopping:', url);
-    void crawler.autoscaledPool?.abort();
-  }, MAX_CRAWL_MS);
-
-  try {
+  // Without this the second run throws our queue away and opens an empty one.
+  const runOptions = { purgeRequestQueue: false };
+  const crawl = async () => {
     await addPage(url, false);
-    await crawler.run();
+    await crawler.run(undefined, runOptions);
 
-    // Check if any ToS links were found during crawling
-    const tosRequest = await requestQueue.getRequest(url);
-    if (!timedOut && (!tosRequest || !tosRequest.userData.isTosPage)) {
-      console.log('No ToS links found through scraping, searching with Google');
+    if (!hasSummary && !timedOut) {
+      console.log('No ToS found through scraping, searching with Google');
       const tosUrl = await searchTosWithGoogle(url);
-      if (tosUrl) {
+      if (tosUrl && !timedOut) {
         console.log('Found ToS URL through Google search:', tosUrl);
         await addPage(tosUrl, true);
-        await crawler.run();
-
-        // Double-check if the ToS URL from Google search is actually a ToS page
-        const tosRequest = await requestQueue.getRequest(tosUrl);
-        if (tosRequest && tosRequest.userData.isTosPage) {
-          console.log('Confirmed ToS URL from Google search');
-        } else {
-          console.log('URL from Google search is not a valid ToS page');
-        }
+        await crawler.run(undefined, runOptions);
       } else {
         console.log('No ToS URL found through Google search');
       }
     }
+  };
+
+  let timer: NodeJS.Timeout;
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      console.error('Crawl took too long, stopping:', url);
+      resolve();
+    }, MAX_CRAWL_MS);
+  });
+
+  try {
+    await Promise.race([crawl(), deadline]);
   } finally {
     clearTimeout(timer);
     proxy.close();
+    if (timedOut) {
+      void crawler.teardown().catch((error) => console.error('Error stopping the crawler:', error.message));
+    }
   }
+
+  if (timedOut && !hasSummary) {
+    throw new Error(`Crawl took too long: ${url}`);
+  }
+}
+
+/** Laying out one very long page can take gigabytes, so give up on it while it is still loading. */
+async function closeWhenTooLarge(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  const sizes = new Map<string, number>();
+  session.on('Network.responseReceived', ({ requestId, type }) => {
+    if (type === 'Document') {
+      sizes.set(requestId, 0);
+    }
+  });
+  session.on('Network.dataReceived', ({ dataLength, requestId }) => {
+    if (!sizes.has(requestId)) {
+      return;
+    }
+    const size = sizes.get(requestId) + dataLength;
+    sizes.set(requestId, size);
+    if (size > MAX_DOCUMENT_BYTES) {
+      page.close().catch(() => {});
+    }
+  });
+  await session.send('Network.enable');
 }
 
 function isPublicUrl(url: string): boolean {

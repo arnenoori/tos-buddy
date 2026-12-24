@@ -3,15 +3,34 @@
 import { once } from 'node:events';
 import http from 'node:http';
 import net, { type AddressInfo } from 'node:net';
-import { pipeline } from 'node:stream';
+import { pipeline, type Readable } from 'node:stream';
 import { parsePublicUrl, resolvePublicAddress } from '~/lib/safe-url';
+
+const MAX_BYTES = 50 * 1024 * 1024;
 
 const ignoreError = () => {};
 
 export async function startPublicProxy() {
+  // Shared by every connection, so many small downloads count as much as one large one.
+  let received = 0;
+  const countBytes = (stream: Readable) => {
+    stream.on('data', (chunk: Buffer) => {
+      received += chunk.length;
+      if (received > MAX_BYTES) {
+        stream.destroy();
+      }
+    });
+  };
+  const refuseWhenFull = () => {
+    if (received > MAX_BYTES) {
+      throw new Error('This crawl has downloaded too much');
+    }
+  };
+
   // Plain http requests arrive here with their full address.
   const server = http.createServer(async (req, res) => {
     try {
+      refuseWhenFull();
       const url = parsePublicUrl(req.url);
       if (url.protocol !== 'http:') {
         throw new Error('https must use CONNECT');
@@ -28,6 +47,7 @@ export async function startPublicProxy() {
         (response) => {
           try {
             res.writeHead(response.statusCode, response.headers);
+            countBytes(response);
             pipeline(response, res, ignoreError);
           } catch {
             // The site sent a status or header that node refuses to pass on.
@@ -48,6 +68,7 @@ export async function startPublicProxy() {
   server.on('connect', async (req, socket, head) => {
     socket.on('error', ignoreError);
     try {
+      refuseWhenFull();
       const { hostname, port } = new URL(`tunnel://${req.url}`);
       if (port !== '443' && port !== '80') {
         throw new Error('Only the default web ports');
@@ -57,6 +78,7 @@ export async function startPublicProxy() {
         socket.write('HTTP/1.1 200 Connection established\r\n\r\n');
         upstream.write(head);
         pipeline(socket, upstream, ignoreError);
+        countBytes(upstream);
         pipeline(upstream, socket, ignoreError);
       });
       upstream.on('error', () => socket.destroy());
