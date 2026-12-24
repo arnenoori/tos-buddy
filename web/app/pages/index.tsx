@@ -1,3 +1,4 @@
+import { PageMeta } from '~/components/PageMeta'
 import { Hero } from '~/components/Hero'
 import { AddWebsiteSection } from '~/components/AddWebsiteSection'
 import { FeaturedSites } from '~/components/FeaturedSites'
@@ -11,6 +12,10 @@ export function getStaticProps() {
 export default function Home({ count, featured }: { count: number; featured: Array<SiteCard> }) {
   return (
     <>
+      <PageMeta
+        title="TOS Buddy: terms of service, made easy to understand"
+        description="Short summaries of long terms and privacy policies, so you know what you agree to."
+      />
       <Hero count={count} />
       <FeaturedSites sites={featured} />
       <AddWebsiteSection />

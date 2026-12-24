@@ -1,7 +1,7 @@
 import type { GetStaticPaths, GetStaticProps } from 'next';
-import Head from 'next/head';
 import Link from 'next/link';
 import { Container } from '~/components/Container';
+import { PageMeta } from '~/components/PageMeta';
 import type { Site, Source, Statement } from '~/data/sites/types';
 import { formatDate } from '~/lib/format-date';
 import { sites } from '~/lib/sites';
@@ -61,10 +61,7 @@ function WebsitePage({ site }: { site: Site }) {
 
   return (
     <>
-      <Head>
-        <title>{`${site.name} | TOS Buddy`}</title>
-        <meta name="description" content={site.verdict} />
-      </Head>
+      <PageMeta title={`${site.name} terms of service, summarized | TOS Buddy`} description={site.verdict} />
 
       <Container className="pt-12 sm:pt-20">
         <Link href="/websites" className="font-medium text-ink hover:text-teal-deep">
@@ -99,13 +96,20 @@ function WebsitePage({ site }: { site: Site }) {
 }
 
 export const getStaticPaths: GetStaticPaths = () => ({
-  fallback: false,
-  paths: sites.map((site) => ({ params: { slug: site.name } })),
+  fallback: 'blocking',
+  paths: sites.map(({ slug }) => ({ params: { slug } })),
 });
 
 export const getStaticProps: GetStaticProps<{ site: Site }> = ({ params }) => {
-  const site = sites.find(({ name }) => name === params?.slug);
-  return site ? { props: { site } } : { notFound: true };
+  const asked = String(params?.slug);
+  // Pages used to live at the site's name, such as /Google.
+  const slug = asked.trim().toLowerCase().replaceAll(/\s+/g, '-');
+  const site = sites.find((known) => known.slug === slug);
+  if (!site) {
+    return { notFound: true };
+  }
+
+  return asked === slug ? { props: { site } } : { redirect: { destination: `/${slug}`, permanent: true } };
 };
 
 export default WebsitePage;

@@ -1,9 +1,9 @@
 import clsx from 'clsx';
-import Head from 'next/head';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Container } from '~/components/Container';
 import { field } from '~/components/field';
+import { PageMeta } from '~/components/PageMeta';
 import { WebsiteList } from '~/components/WebsiteList';
 import { type SiteCard, sites, toCard } from '~/lib/sites';
 
@@ -30,10 +30,7 @@ export default function WebsitesPage({ sites: allSites }: { sites: Array<SiteCar
 
   return (
     <>
-      <Head>
-        <title>Find a simplified terms of service</title>
-        <meta name="description" content="Terms of services simplified for our understanding" />
-      </Head>
+      <PageMeta title="All websites | TOS Buddy" description="Short summaries of the terms of service and privacy policies of well-known websites." />
       <Container className="pt-12 sm:pt-20">
         <h1 className="text-4xl tracking-tight sm:text-5xl">Find a website</h1>
         <div className="mb-10 mt-8 flex flex-col gap-3 sm:flex-row">

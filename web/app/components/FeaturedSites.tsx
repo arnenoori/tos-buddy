@@ -11,7 +11,7 @@ export function FeaturedSites({ sites }: { sites: Array<SiteCard> }) {
         <ul role="list" className="mt-8 grid grid-cols-1 gap-x-12 md:grid-cols-3">
           {sites.map((site) => (
             <li key={site.slug} className="border-t border-line">
-              <Link href={`/${site.name}`} className="group block h-full py-6">
+              <Link href={`/${site.slug}`} className="group block h-full py-6">
                 <h3 className="text-xl underline-offset-4 group-hover:underline">{site.name}</h3>
                 <p className="mt-2">{site.description}</p>
                 <p className="mt-3 text-sm text-quiet">

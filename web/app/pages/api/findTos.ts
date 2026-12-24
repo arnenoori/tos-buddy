@@ -18,7 +18,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const known = findSiteByUrl(url);
   if (known) {
-    res.status(200).json({ message: `We already have ${known.name}.`, path: `/${known.name}` });
+    res.status(200).json({ message: `We already have ${known.name}.`, path: `/${known.slug}` });
     return;
   }
 

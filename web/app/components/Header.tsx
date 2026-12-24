@@ -67,7 +67,7 @@ function Search({ onClose }: { onClose: () => void }) {
           <ul>
             {results.map((site) => (
               <li key={site.slug}>
-                <Link href={`/${site.name}`} onClick={onClose} className="block px-4 py-2.5 text-ink hover:bg-surface">
+                <Link href={`/${site.slug}`} onClick={onClose} className="block px-4 py-2.5 text-ink hover:bg-surface">
                   {site.name}
                 </Link>
               </li>
