@@ -82,13 +82,14 @@ function withoutBrackets(hostname: string): string {
   return hostname.replaceAll(/^\[|\]$/g, '');
 }
 
-function send(url: URL, address: string, signal: AbortSignal): Promise<http.IncomingMessage> {
+export function send(url: URL, address: string, signal: AbortSignal): Promise<http.IncomingMessage> {
   return new Promise((resolve, reject) => {
     const options = {
       agent: false as const,
       headers: { accept: 'text/html', 'accept-encoding': 'identity', host: url.host, 'user-agent': 'tosbuddy' },
       host: address,
       path: url.pathname + url.search,
+      port: url.port,
       signal,
     };
     const request =
@@ -97,6 +98,8 @@ function send(url: URL, address: string, signal: AbortSignal): Promise<http.Inco
           https.get({ ...options, servername: address === withoutBrackets(url.hostname) ? '' : url.hostname }, resolve)
         : http.get(options, resolve);
     request.on('error', reject);
+    // A 101 answer closes the request without a response or an error.
+    request.on('close', () => reject(new Error('Connection closed without an answer')));
   });
 }
 

@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { once } from 'node:events';
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { fetchPublicText, isPublicAddress, parsePublicUrl, resolvePublicAddress } from './safe-url';
+import { type AddressInfo, createServer } from 'node:net';
+import { fetchPublicText, isPublicAddress, parsePublicUrl, resolvePublicAddress, send } from './safe-url';
 
 test.each([
   '0.0.0.0', '10.1.2.3', '100.64.0.1', '100.100.100.200', '127.0.0.1', '168.63.129.16', '169.254.169.254',
@@ -92,4 +93,22 @@ describe('fetchPublicText', () => {
   test('stops reading a large page', async () => {
     expect(await fetchPublicText('http://1.1.1.1/big', sendLocally)).toHaveLength(512 * 1024);
   });
+});
+
+test('gives up when a website switches protocols instead of answering', async () => {
+  const server = createServer((socket) => {
+    socket.on('error', () => {});
+    socket.once('data', () =>
+      socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: upgrade\r\n\r\n'),
+    );
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+
+  try {
+    const answer = send(new URL(`http://127.0.0.1:${port}`), '127.0.0.1', AbortSignal.timeout(500));
+    await expect(Promise.race([answer, Bun.sleep(1500).then(() => 'still waiting')])).rejects.toThrow();
+  } finally {
+    server.close();
+  }
 });
