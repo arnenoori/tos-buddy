@@ -5,8 +5,8 @@ export function Logo(props: React.ComponentPropsWithoutRef<'img'>) {
     <img
       src="/images/tosbuddy-logo-wordmark--light.svg"
       alt="Tosbuddy Logo"
-      width="200" // increased width for a larger display
-      height="auto" // maintain aspect ratio
+      width={478}
+      height={178}
       {...props}
     />
   );

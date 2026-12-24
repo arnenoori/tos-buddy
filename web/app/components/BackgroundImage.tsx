@@ -30,7 +30,6 @@ export function BackgroundImage({
         width={918}
         height={1495}
         priority
-        unoptimized
       />
       <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-white" />
       <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-white" />
