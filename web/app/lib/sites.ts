@@ -11,6 +11,7 @@ import { twitch } from '~/data/sites/twitch'
 import type { Site } from '~/data/sites/types'
 import { wikipedia } from '~/data/sites/wikipedia'
 import { zoom } from '~/data/sites/zoom'
+import { parseWebAddress } from '~/lib/web-address'
 
 /** Every site we have a summary for, by name. The pages and the API read from here and nowhere else. */
 export const sites: ReadonlyArray<Site> = [
@@ -37,8 +38,7 @@ export function toCard({ category, description, name, readOn, slug }: Site): Sit
 
 /** Finds the site behind any address on it: `https://open.spotify.com/x` is Spotify. */
 export function findSiteByUrl(address: string): Site | undefined {
-  const typed = address.trim()
-  const host = new URL(/^[a-z][\d+.a-z-]*:\/\//i.test(typed) ? typed : `https://${typed}`).hostname.replace(/\.$/, '')
+  const { host } = parseWebAddress(address)
   return sites.find((site) =>
     [new URL(site.url).hostname.replace(/^www\./, ''), ...(site.otherHosts ?? [])].some(
       (known) => host === known || host.endsWith(`.${known}`),

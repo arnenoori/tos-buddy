@@ -2,6 +2,7 @@
 // Handles the main crawling functionality, orchestrating the different parts of the API.
 import { PlaywrightCrawler, RequestQueue } from 'crawlee';
 import axios from 'axios';
+import { randomUUID } from 'node:crypto';
 import { processContent } from '~/lib/summarization';
 import { createClient } from '@supabase/supabase-js';
 import { config } from 'dotenv';
@@ -16,7 +17,7 @@ async function saveToTextFile(filename: string, content: string, processedConten
     .from('terms_of_service')
     .upload(filename, content, {
       cacheControl: '3600',
-      upsert: false
+      upsert: true
     });
 
   if (uploadError) {
@@ -104,6 +105,7 @@ export async function getWebsiteData(initialUrl: string): Promise<{ websiteId: n
   const { data: insertedData, error: insertError } = await supabase
     .from('websites')
     .insert(insertData)
+    .select()
     .single();
 
   if (insertError) {
@@ -111,29 +113,27 @@ export async function getWebsiteData(initialUrl: string): Promise<{ websiteId: n
     return null;
   }
 
-  if (insertedData) {
-    const insertedRow = insertedData as WebsiteRow;
-    return { websiteId: insertedRow.id, siteName: insertedRow.site_name };
-  } else {
-    // Check if the website was inserted successfully by querying the database
-    const { data: insertedWebsite, error: queryError } = await supabase
-      .from('websites')
-      .select('*')
-      .eq('url', cleanedUrl)
-      .single();
+  const insertedRow = insertedData as WebsiteRow;
+  return { websiteId: insertedRow.id, siteName: insertedRow.site_name };
+}
 
-    if (queryError) {
-      console.error('Error querying inserted website:', queryError.message);
-      return null;
-    }
-
-    if (insertedWebsite) {
-      const insertedRow = insertedWebsite as WebsiteRow;
-      return { websiteId: insertedRow.id, siteName: insertedRow.site_name };
-    }
+/** The summary as data, or null when the answer was empty, cut off or not a summary at all. */
+function parseSummary(text: string): { category?: string; summary?: string } | null {
+  try {
+    const parsed = JSON.parse(text.replace(/^json\s*/, ''));
+    return parsed?.summary ? parsed : null;
+  } catch {
+    return null;
   }
+}
 
-  return null;
+/** Whether an earlier visit already left a summary for someone to check. */
+export async function hasStoredSummary(websiteId: number): Promise<boolean> {
+  const { data } = await supabase
+    .from('terms_of_service')
+    .select('simplified_content')
+    .eq('website_id', websiteId);
+  return (data ?? []).some((row) => parseSummary(String(row.simplified_content ?? '')));
 }
 
 function splitCamelCase(str: string): string {
@@ -241,7 +241,8 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
   let hasSummary = false;
 
   console.log('Starting ToS crawling for URL:', url);
-  const requestQueue = await RequestQueue.open();
+  // A queue of its own: the shared one remembers earlier visits and mixes up crawls that run at the same time.
+  const requestQueue = await RequestQueue.open(randomUUID());
 
   const crawler = new PlaywrightCrawler({
     requestQueue,
@@ -260,15 +261,16 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
     
           if (isTosPage) {
             const processedContent = await processContent(textContent);
-            const filename = generateFilename(request.url, pageTitle);
-            const isSaved = await saveToTextFile(filename, textContent, processedContent, websiteId, request.url);
-            hasSummary ||= isSaved && processedContent !== '{}';
-            try {
-              const parsedContent = JSON.parse(processedContent);
-              await updateWebsiteData(websiteId, parsedContent, url, request.url, siteName, url);
-            } catch (jsonError) {
-              console.error('Error parsing processed content JSON:', jsonError.message);
-              console.error('Processed content:', processedContent);
+            const summary = parseSummary(processedContent);
+            if (!summary) {
+              console.error('No usable summary for', request.url);
+              return;
+            }
+
+            const filename = `${websiteId}_${generateFilename(request.url, pageTitle)}`;
+            if (await saveToTextFile(filename, textContent, processedContent, websiteId, request.url)) {
+              hasSummary = true;
+              await updateWebsiteData(websiteId, summary, url, request.url, siteName, url);
             }
           } else {
             console.log('Page does not contain ToS content, skipping:', request.url);
@@ -307,19 +309,23 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
     },
   });
 
-  await requestQueue.addRequest({ url, userData: { isTosPage: false } });
-  await crawler.run();
+  try {
+    await requestQueue.addRequest({ url, userData: { isTosPage: false } });
+    await crawler.run();
 
-  if (!hasSummary) {
-    console.log('No ToS found through scraping, searching with Google');
-    const tosUrl = await searchTosWithGoogle(url);
-    if (tosUrl) {
-      console.log('Found ToS URL through Google search:', tosUrl);
-      await requestQueue.addRequest({ url: tosUrl, userData: { isTosPage: true } });
-      await crawler.run();
-    } else {
-      console.log('No ToS URL found through Google search');
+    if (!hasSummary) {
+      console.log('No ToS found through scraping, searching with Google');
+      const tosUrl = await searchTosWithGoogle(url);
+      if (tosUrl) {
+        console.log('Found ToS URL through Google search:', tosUrl);
+        await requestQueue.addRequest({ url: tosUrl, userData: { isTosPage: true } });
+        await crawler.run();
+      } else {
+        console.log('No ToS URL found through Google search');
+      }
     }
+  } finally {
+    await requestQueue.drop();
   }
 
   return hasSummary;
