@@ -18,6 +18,8 @@ const summary = {
 
 interface Reply {
   body: unknown
+  headers?: Record<string, string>
+  stalls?: boolean
   status: number
 }
 
@@ -29,8 +31,12 @@ const server = createServer((request, response) => {
   request.on('data', (chunk: Buffer) => (body += chunk.toString()))
   request.on('end', () => {
     requests.push(JSON.parse(body) as Anthropic.MessageCreateParamsNonStreaming)
-    response.writeHead(reply.status, { 'content-type': 'application/json' })
-    response.end(JSON.stringify(reply.body))
+    response.writeHead(reply.status, { 'content-type': 'application/json', ...reply.headers })
+    if (reply.stalls) {
+      response.write('{')
+    } else {
+      response.end(JSON.stringify(reply.body))
+    }
   })
 })
 
@@ -62,7 +68,10 @@ before(async () => {
   const { port } = server.address() as AddressInfo
   client = new Anthropic({ apiKey: 'test', baseURL: `http://127.0.0.1:${port}` })
 })
-after(() => server.close())
+after(() => {
+  server.closeAllConnections()
+  server.close()
+})
 beforeEach(() => {
   requests = []
 })
@@ -110,6 +119,21 @@ void test('a wrong key fails at once, a rate limit is tried twice', async () => 
   fail(429, 'rate_limit_error')
   await assert.rejects(processContent('Terms', client), Anthropic.RateLimitError)
   assert.equal(requests.length, 2)
+})
+
+void test('a long rate limit wait and a stalled reply both end at the deadline', async () => {
+  const slowReplies: Array<Reply> = [
+    { body: {}, headers: { 'retry-after': '300' }, status: 429 },
+    { body: {}, stalls: true, status: 200 },
+  ]
+  for (const slowReply of slowReplies) {
+    requests = []
+    reply = slowReply
+    const start = Date.now()
+    await assert.rejects(processContent('Terms', client, 300), /abort|timed out/i)
+    assert.ok(Date.now() - start < 2000)
+    assert.equal(requests.length, 1)
+  }
 })
 
 void test('a document over the limit is refused without a request', async () => {

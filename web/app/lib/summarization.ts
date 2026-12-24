@@ -48,6 +48,9 @@ Summarize each section in one to three plain sentences.`;
 // About 80,000 tokens. Real terms are far shorter, and half a document would give a misleading summary.
 const MAX_CONTENT_LENGTH = 250_000;
 
+// Covers both attempts, the wait a rate limit asks for, and a reply that stops halfway. `timeout` alone covers none of those.
+const DEADLINE = 130_000;
+
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
 function parseSummary(text: string): TosSummary {
@@ -68,7 +71,7 @@ function parseSummary(text: string): TosSummary {
 // The extension cuts the first five characters of the stored text, so the "json\n" prefix has to stay.
 export const toStoredText = (summary: TosSummary) => `json\n${JSON.stringify(summary)}`;
 
-export async function processContent(content: string, client = anthropic): Promise<TosSummary> {
+export async function processContent(content: string, client = anthropic, deadline = DEADLINE): Promise<TosSummary> {
   if (content.length > MAX_CONTENT_LENGTH) {
     throw new Error(`The document is too long to summarize: ${content.length} characters, the limit is ${MAX_CONTENT_LENGTH}`);
   }
@@ -89,7 +92,7 @@ export async function processContent(content: string, client = anthropic): Promi
       output_config: { effort: 'medium', format: { schema: TOS_SCHEMA, type: 'json_schema' } },
       system: SYSTEM_PROMPT,
     },
-    { maxRetries: 1, timeout: 60_000 },
+    { maxRetries: 1, signal: AbortSignal.timeout(deadline), timeout: 60_000 },
   );
 
   if (response.stop_reason !== 'end_turn') {

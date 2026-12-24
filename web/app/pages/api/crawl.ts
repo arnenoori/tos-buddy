@@ -243,7 +243,8 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
 
   const crawler = new PlaywrightCrawler({
     requestQueue,
-    requestHandlerTimeoutSecs: 240, // Leaves room for two 60 second summary attempts and the wait between them
+    maxRequestRetries: 1,
+    requestHandlerTimeoutSecs: 240, // Has to stay above the summary deadline of 130 seconds
 
     async requestHandler({ request, page, enqueueLinks }) {
       try {
