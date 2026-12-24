@@ -1,0 +1,18 @@
+import {createRequire} from 'module';const {chromium}=createRequire('/')('playwright')
+const b=await chromium.launch();const B='http://localhost:3000'
+const run=async(n,f,w=1440,h=900)=>{const c=await b.newContext({viewport:{width:w,height:h}});await c.route(/googletagmanager/,r=>r.abort());const g=await c.newPage();const e=[];g.on('response',r=>r.status()>=400&&e.push(r.status()+' '+r.url()));g.on('dialog',d=>{e.push('alert: '+d.message());d.accept()});try{await f(g,e)}catch(x){e.push('FAIL '+x.message.slice(0,200))}console.log(n,e.join(' | '));await c.close()}
+await Promise.all([
+ run('home form',async(g,e)=>{await g.goto(B);await g.fill('#newsletter input','example.com');await g.click('#newsletter button');await g.waitForTimeout(900);e.push('text after: '+(await g.innerText('#newsletter')).replace(/\n/g,' / '))}),
+ run('home form bad',async(g)=>{await g.goto(B);await g.fill('#newsletter input','/bad');await g.click('#newsletter button');await g.waitForTimeout(300)}),
+ run('featured click',async(g,e)=>{await g.goto(B);await g.waitForSelector('article a');e.push('href '+await g.getAttribute('article a','href')+' '+await g.innerText('#FeaturedSites'))}),
+ run('header search',async(g,e)=>{await g.goto(B);await g.click('header button');await g.fill('header input','acorn mail');await g.waitForTimeout(600);await g.screenshot({path:'shots/header-search-desktop.png'});e.push((await g.innerText('header ul')).replace(/\n/g,','));await g.fill('header input','zzzz');await g.waitForTimeout(400);e.push('no-result list: '+await g.locator('header ul').count())}),
+ run('header mobile search',async(g,e)=>{await g.goto(B);await g.click('header button');await g.waitForTimeout(300);e.push('scrollWidth '+await g.evaluate(()=>document.documentElement.scrollWidth));await g.screenshot({path:'shots/header-search-mobile.png'})},390,844),
+ run('empty search',async(g,e)=>{await g.goto(B+'/websites');await g.fill('main input','zzzz');await g.waitForTimeout(900);await g.screenshot({path:'shots/websites-no-results-desktop.png'});e.push((await g.innerText('main')).replace(/\n/g,' / '))}),
+ run('page2 then search',async(g,e)=>{await g.goto(B+'/websites');await g.click('text=Next');await g.click('text=Next');await g.fill('main input','acorn');await g.waitForTimeout(900);e.push('cards after search from page 3: '+await g.locator('main li').count())}),
+ run('category menu',async(g)=>{await g.goto(B+'/websites');await g.click('text=Select a category');await g.waitForTimeout(400);await g.screenshot({path:'shots/websites-menu-desktop.png'})}),
+ run('add fail',async(g,e)=>{await g.route('**/api/findTos',async r=>{await new Promise(s=>setTimeout(s,7000));r.fulfill({status:500,body:'{}'})});await g.goto(B+'/add-a-website');await g.fill('#website','example.com');await g.click('main button');await g.waitForTimeout(6400);await g.screenshot({path:'shots/add-loading-desktop.png'});await g.waitForTimeout(2200);await g.screenshot({path:'shots/add-failed-desktop.png'});e.push((await g.innerText('main')).replace(/\n/g,' / '))}),
+ run('live home',async(g,e)=>{await g.goto('https://tosbuddy.com/',{waitUntil:'load'});await g.waitForTimeout(3000);await g.screenshot({path:'shots/live-home-desktop.png',fullPage:true});e.push((await g.innerText('main')).replace(/\n/g,' / '))}),
+])
+const api=async(m,p,d)=>{const r=await fetch(B+p,{method:m,headers:{'content-type':'application/json'},body:d&&JSON.stringify(d)});console.log(m,p,JSON.stringify(d)||'',r.status,(await r.text()).slice(0,90).replace(/\n/g,'\\n'))}
+await api('POST','/api/summaryTos',{url:'https://acornmail.example/x'});await api('POST','/api/summaryTos',{url:'https://unknown.example'});await api('POST','/api/summaryTos',{url:'https://bluefinch.example'})
+await b.close()
