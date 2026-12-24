@@ -1,14 +1,19 @@
 import { Hero } from '~/components/Hero'
 import { Newsletter } from '~/components/Newsletter'
 import { FeaturedSites } from '~/components/FeaturedSites'
-import MainLayout from './(main)/layout'  // Import MainLayout
+import { type SiteCard, sites, toCard } from '~/lib/sites'
+import MainLayout from './(main)/layout'
 
-export default function Home() {
+export function getStaticProps() {
+  return { props: { count: sites.length, featured: sites.slice(0, 3).map((site) => toCard(site)) } }
+}
+
+export default function Home({ count, featured }: { count: number; featured: Array<SiteCard> }) {
   return (
     <MainLayout>
       <>
-        <Hero />
-        <FeaturedSites />
+        <Hero count={count} />
+        <FeaturedSites sites={featured} />
         <Newsletter />
       </>
     </MainLayout>

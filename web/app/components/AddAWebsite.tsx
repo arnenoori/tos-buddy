@@ -1,4 +1,3 @@
-import { SupabaseClient } from '@supabase/supabase-js';
 import { Form, Input } from '@supabase/ui';
 import { useState } from 'react';
 import { HoverBorderGradient } from './ui/hover-border-gradient';
@@ -29,7 +28,7 @@ const loadingStates = [
   { text: 'Now live' }
 ];
 
-export default function AddAWebsite({ supabase }: { supabase: SupabaseClient }) {
+export default function AddAWebsite() {
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 

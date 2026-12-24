@@ -5,12 +5,12 @@ import Link from 'next/link';
 import GitHubLink from './GitHubLink';
 import { MagnifyingGlassIcon } from '@heroicons/react/20/solid';
 import { useState } from 'react';
-import { WebsiteRow } from '~/types/websites';
+import type { SiteCard } from '~/lib/sites';
 
 export function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
-  const [searchResults, setSearchResults] = useState<Array<WebsiteRow>>([]);
+  const [searchResults, setSearchResults] = useState<Array<SiteCard>>([]);
 
   const handleSearchChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const query = e.target.value;
@@ -65,11 +65,11 @@ export function Header() {
             </div>
             {isSearchExpanded && searchResults.length > 0 && (
               <ul className="absolute right-0 w-48 py-2 mt-2 bg-white border border-gray-200 rounded-md shadow-lg top-full">
-                {searchResults.map((website) => (
-                  <li key={website.id}>
-                    <Link href={`/${website.site_name}`} legacyBehavior>
+                {searchResults.map((site) => (
+                  <li key={site.slug}>
+                    <Link href={`/${site.name}`} legacyBehavior>
                       <a className="block px-4 py-2 text-sm text-gray-900 hover:bg-gray-100">
-                        {website.site_name}
+                        {site.name}
                       </a>
                     </Link>
                   </li>

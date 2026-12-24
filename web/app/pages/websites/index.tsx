@@ -1,108 +1,40 @@
-// websites/index.tsx
-import { IconLoader, IconSearch } from '@supabase/ui';
+import { IconSearch } from '@supabase/ui';
 import Head from 'next/head';
-import { useRouter } from 'next/router';
-import React, { useEffect, useState, Fragment } from 'react';
-import { useDebounce } from 'use-debounce';
+import React, { useState, Fragment } from 'react';
 import { Layout } from '~/components/Layout'; // Updated import to use the new Layout
 import WebsiteTileGrid from '~/components/WebsiteTileGrid';
 import SectionContainer from '~/components/SectionContainer';
-import supabase from '~/lib/supabase';
-import { WebsiteRow } from '~/types/websites';
+import { type SiteCard, sites, toCard } from '~/lib/sites';
 import { Menu, Transition } from '@headlessui/react';
 import { ChevronDownIcon } from '@heroicons/react/24/solid';
 
-export async function getStaticProps() {
-  const { data: websites, error } = await supabase
-    .from('websites')
-    .select('*')
-    .order('site_name');
-
-  if (error) {
-    console.error('Error fetching websites:', error);
-    return { props: { websites: [] } };
-  }
-
-  return {
-    props: {
-      websites: websites ?? [],
-    },
-    revalidate: 18_000, // In seconds - refresh every 5 hours
-  };
-}
-
-interface Props {
-  websites: Array<WebsiteRow>;
+export function getStaticProps() {
+  return { props: { sites: sites.map((site) => toCard(site)) } };
 }
 
 function classNames(...classes: Array<string>) {
   return classes.filter(Boolean).join(' ');
 }
 
-function IntegrationWebsitesPage(props: Props) {
-  const { websites: initialWebsites } = props;
-  const [websites, setWebsites] = useState(initialWebsites);
-  const [categories, setCategories] = useState<{ [key: string]: number }>({});
+function WebsitesPage({ sites: allSites }: { sites: Array<SiteCard> }) {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [search, setSearch] = useState('');
   const itemsPerPage = 40;
-
-  const router = useRouter();
 
   const meta_title = 'Find a simplified terms of service';
   const meta_description = 'Terms of services simplified for our understanding';
 
-  const [search, setSearch] = useState('');
-  const [debouncedSearchTerm] = useDebounce(search, 300);
-  const [isSearching, setIsSearching] = useState(false);
+  const categories: { [key: string]: number } = {};
+  for (const { category } of allSites) {
+    categories[category] = (categories[category] || 0) + 1;
+  }
 
-  useEffect(() => {
-    const searchWebsites = async () => {
-      setIsSearching(true);
-
-      let query = supabase
-        .from('websites')
-        .select('*')
-        .order('site_name');
-
-      if (search.trim()) {
-        query = query.ilike('site_name', `%${search.trim()}%`);
-      }
-
-      if (selectedCategory) {
-        query = query.eq('category', selectedCategory);
-      }
-
-      const { data: websites } = await query;
-
-      return websites;
-    };
-
-    if (search.trim() === '' && !selectedCategory) {
-      setIsSearching(false);
-      setWebsites(initialWebsites);
-      return;
-    }
-
-    void searchWebsites().then((websites) => {
-      if (websites) {
-        setWebsites(websites);
-      }
-
-      setIsSearching(false);
-    });
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- searches on the debounced term, not on every keystroke of `search`
-  }, [debouncedSearchTerm, selectedCategory, router]);
-
-  useEffect(() => {
-    const categoryCount: { [key: string]: number } = {};
-    initialWebsites.forEach((website) => {
-      if (website.category) {
-        categoryCount[website.category] = (categoryCount[website.category] || 0) + 1;
-      }
-    });
-    setCategories(categoryCount);
-  }, [initialWebsites]);
+  const websites = allSites.filter(
+    (site) =>
+      (!selectedCategory || site.category === selectedCategory) &&
+      site.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
 
   const handleCategoryChange = (category: string | null) => {
     setSelectedCategory(category);
@@ -147,11 +79,6 @@ function IntegrationWebsitesPage(props: Props) {
                 onChange={(e) => setSearch(e.target.value)}
                 className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
               />
-              {isSearching && (
-                <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                  <IconLoader className="h-5 w-5 text-gray-400 animate-spin" />
-                </div>
-              )}
             </div>
             
             <Menu as="div" className="relative inline-block text-left w-full sm:w-auto">
@@ -207,7 +134,7 @@ function IntegrationWebsitesPage(props: Props) {
           </div>
           
           <div className="mt-8">
-            <WebsiteTileGrid websites={paginatedWebsites} />
+            <WebsiteTileGrid sites={paginatedWebsites} />
           </div>
           
           <div className="flex justify-center mt-8">
@@ -232,4 +159,4 @@ function IntegrationWebsitesPage(props: Props) {
   );
 }
 
-export default IntegrationWebsitesPage;
+export default WebsitesPage;

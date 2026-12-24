@@ -1,21 +1,8 @@
-import { useEffect, useState } from 'react';
 import { BackgroundImage } from '~/components/BackgroundImage';
 import { Button } from '~/components/Button';
 import { Container } from '~/components/Container';
-import { getWebsitesCount } from '~/lib/supabase_count';
 
-export function Hero() {
-  const [websitesCount, setWebsitesCount] = useState<number>(0);
-
-  useEffect(() => {
-    async function fetchWebsitesCount() {
-      const count = await getWebsitesCount();
-      setWebsitesCount(count);
-    }
-
-    void fetchWebsitesCount();
-  }, []);
-
+export function Hero({ count }: { count: number }) {
   return (
     <div className="relative py-20 sm:pb-24 sm:pt-36">
       <BackgroundImage className="-bottom-14 -top-36" />
@@ -35,7 +22,7 @@ export function Hero() {
           </Button>
           <dl className="mt-10 grid grid-cols-2 gap-x-10 gap-y-6 sm:mt-16 sm:gap-x-16 sm:gap-y-10 sm:text-center lg:auto-cols-auto lg:grid-flow-col lg:grid-cols-none lg:justify-start lg:text-left">
             {[
-              ['Websites Analyzed', websitesCount.toString()],
+              ['Websites Analyzed', count.toString()],
               // ['Users', '0'],
             ].map(([name, value]) => (
               <div key={name}>
