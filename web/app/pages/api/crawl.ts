@@ -11,7 +11,7 @@ config();
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
-async function saveToTextFile(filename: string, content: string, processedContent: string, websiteId: number, tosUrl: string): Promise<void> {
+async function saveToTextFile(filename: string, content: string, processedContent: string, websiteId: number, tosUrl: string): Promise<boolean> {
   const { data: uploadData, error: uploadError } = await supabase.storage
     .from('terms_of_service')
     .upload(filename, content, {
@@ -21,7 +21,7 @@ async function saveToTextFile(filename: string, content: string, processedConten
 
   if (uploadError) {
     console.error('Error uploading ToS file to Supabase Storage:', uploadError.message);
-    return;
+    return false;
   }
 
   console.log('ToS file uploaded to Supabase Storage:', uploadData);
@@ -42,9 +42,11 @@ async function saveToTextFile(filename: string, content: string, processedConten
 
   if (error) {
     console.error('Error inserting ToS data into Supabase:', error.message);
-  } else {
-    console.log('ToS data inserted into Supabase:', data);
+    return false;
   }
+
+  console.log('ToS data inserted into Supabase:', data);
+  return true;
 }
 
 export async function getWebsiteData(initialUrl: string): Promise<{ websiteId: number; siteName: string } | null> {
@@ -233,8 +235,10 @@ async function searchTosWithGoogle(website: string): Promise<string | null> {
 }
 
 
-export async function crawlTos(websiteData: { websiteId: number; siteName: string; url: string }) {
+/** Returns whether a summary was saved. */
+export async function crawlTos(websiteData: { websiteId: number; siteName: string; url: string }): Promise<boolean> {
   const { websiteId, siteName, url } = websiteData;
+  let hasSummary = false;
 
   console.log('Starting ToS crawling for URL:', url);
   const requestQueue = await RequestQueue.open();
@@ -257,8 +261,8 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
           if (isTosPage) {
             const processedContent = await processContent(textContent);
             const filename = generateFilename(request.url, pageTitle);
-            await saveToTextFile(filename, textContent, processedContent, websiteId, request.url);
-            console.log(`Saved ToS text content to ${filename}`);
+            const isSaved = await saveToTextFile(filename, textContent, processedContent, websiteId, request.url);
+            hasSummary ||= isSaved && processedContent !== '{}';
             try {
               const parsedContent = JSON.parse(processedContent);
               await updateWebsiteData(websiteId, parsedContent, url, request.url, siteName, url);
@@ -306,25 +310,17 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
   await requestQueue.addRequest({ url, userData: { isTosPage: false } });
   await crawler.run();
 
-  // Check if any ToS links were found during crawling
-  const tosRequest = await requestQueue.getRequest(url);
-  if (!tosRequest || !tosRequest.userData.isTosPage) {
-    console.log('No ToS links found through scraping, searching with Google');
+  if (!hasSummary) {
+    console.log('No ToS found through scraping, searching with Google');
     const tosUrl = await searchTosWithGoogle(url);
     if (tosUrl) {
       console.log('Found ToS URL through Google search:', tosUrl);
       await requestQueue.addRequest({ url: tosUrl, userData: { isTosPage: true } });
       await crawler.run();
-
-      // Double-check if the ToS URL from Google search is actually a ToS page
-      const tosRequest = await requestQueue.getRequest(tosUrl);
-      if (tosRequest && tosRequest.userData.isTosPage) {
-        console.log('Confirmed ToS URL from Google search');
-      } else {
-        console.log('URL from Google search is not a valid ToS page');
-      }
     } else {
       console.log('No ToS URL found through Google search');
     }
   }
+
+  return hasSummary;
 }
