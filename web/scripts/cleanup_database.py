@@ -18,7 +18,7 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def ensure_terms_of_service():
     """
-    Ensures every website has an associated terms of service by creating missing entries and running the crawler.
+    Ensures every website has an associated terms of service by running the crawler for the ones without.
     """
     response = supabase.table('websites').select('*').execute()
     websites = response.data
@@ -29,19 +29,7 @@ def ensure_terms_of_service():
         tos_data = tos_response.data
         
         if not tos_data:
-            # create a new terms of service entry for the website
-            new_tos = {
-                'website_id': site['id'],
-                'simplified_content': None,
-                'tos_url': site.get('tos_url'),
-                'file_path': None,
-                'created_at': 'now()',
-                'updated_at': 'now()',
-                'version': 1
-            }
-            supabase.table('terms_of_service').insert(new_tos).execute()
-            
-            # initiate a crawl for the terms of service
+            # findTos adds the terms of service row itself, so a failed site is tried again on the next run
             url = site['url']
             payload = {'url': url}
             try:
