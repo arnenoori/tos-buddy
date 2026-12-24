@@ -66,7 +66,6 @@ export function Newsletter() {
             alt=""
             width={919}
             height={1351}
-            unoptimized
           />
           <div className="relative grid max-w-2xl grid-cols-1 mx-auto gap-x-32 gap-y-14 xl:max-w-none xl:grid-cols-2">
             <div>
