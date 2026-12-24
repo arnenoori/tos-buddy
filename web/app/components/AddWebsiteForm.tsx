@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { Button } from '~/components/Button';
+import { parseWebAddress } from '~/lib/web-address';
 
 type Status =
   | { kind: 'idle' }
@@ -12,7 +13,7 @@ const FALLBACK_ERROR = 'Something went wrong on our side. Please try again later
 
 function isWebAddress(value: string) {
   try {
-    return new URL(value.includes('://') ? value : `https://${value}`).hostname.includes('.');
+    return parseWebAddress(value).host.includes('.');
   } catch {
     return false;
   }
@@ -69,14 +70,13 @@ export function AddWebsiteForm() {
           aria-invalid={status.kind === 'error'}
           className="-my-2.5 min-w-0 flex-auto border-0 bg-transparent pl-6 pr-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-0"
           value={address}
+          readOnly={isSending}
           onChange={(event) => {
             setAddress(event.target.value);
-            if (!isSending) {
-              setStatus({ kind: 'idle' });
-            }
+            setStatus({ kind: 'idle' });
           }}
         />
-        <Button type="submit" disabled={isSending}>
+        <Button type="submit" aria-disabled={isSending} className="aria-disabled:opacity-60">
           Add
         </Button>
       </div>
