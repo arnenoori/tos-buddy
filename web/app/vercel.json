@@ -1,6 +1,6 @@
 {
     "functions": {
-      "pages/api/crawl.ts": {
+      "pages/api/findTos.ts": {
         "includeFiles": "node_modules/playwright/** node_modules/@crawlee/browser/** node_modules/@crawlee/core/** node_modules/cheerio/** node_modules/iconv-lite/**"
       }
     }

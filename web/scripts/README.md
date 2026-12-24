@@ -70,6 +70,8 @@ python scripts/populate_database.py
 
 This Python script will read the list of websites from `populate_initial_sites.txt`, extract metadata, insert the website data into Supabase, and call the `findTos` API to crawl the terms of service.
 
+Start the app with `bun run dev` for this. The built server (`bun run start`) allows 5 websites per 10 minutes.
+
 
 ### Instructions to Run the check_and_update_tos script
 

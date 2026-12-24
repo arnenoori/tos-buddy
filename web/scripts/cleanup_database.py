@@ -45,15 +45,11 @@ def ensure_terms_of_service():
             url = site['url']
             payload = {'url': url}
             try:
-                response = requests.post('http://localhost:3000/api/crawl', json=payload)
-                if response.status_code == 200:
-                    crawl_data = response.json()
-                    site['last_crawled'] = crawl_data['last_crawled']
-                    supabase.table('websites').update(site).eq('id', site['id']).execute()
-                else:
-                    print(f"Error processing last_crawled for {url}: {response.text}")
+                response = requests.post('http://localhost:3000/api/findTos', json=payload)
+                if response.status_code != 200:
+                    print(f"Error crawling {url}: {response.text}")
             except Exception as e:
-                print(f"Error processing last_crawled for {url}: {e}")
+                print(f"Error crawling {url}: {e}")
 
 def main():
     """
