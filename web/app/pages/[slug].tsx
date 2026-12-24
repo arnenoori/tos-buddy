@@ -11,28 +11,52 @@ const documentNames: Record<Source['document'], string> = {
   terms: 'Terms',
 };
 
+const textLink = 'underline underline-offset-4 hover:text-teal-deep';
+
+/** Which sections a statement comes from: `Terms: “License”, “Purpose”`, each document linked once. */
 function Sources({ site, sources }: { site: Site; sources: Statement['sources'] }) {
-  return (
-    <span className="mt-1 block text-sm text-quiet">
-      {sources.map(({ document, section }, index) => (
-        <span key={`${document}-${section}`}>
-          {index > 0 && '; '}
-          <a href={site[document].url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-teal-deep">
+  return (['terms', 'privacy'] as const).map((document) => {
+    const sections = sources.filter((source) => source.document === document).map(({ section }) => `“${section}”`);
+    return (
+      sections.length > 0 && (
+        <span key={document} className="mt-1.5 block text-sm text-quiet">
+          <a href={site[document].url} target="_blank" rel="noopener noreferrer" className={textLink}>
             {documentNames[document]}
           </a>
-          , “{section}”
+          : {sections.join(', ')}
         </span>
-      ))}
-    </span>
+      )
+    );
+  });
+}
+
+function Document({ site, document }: { site: Site; document: Source['document'] }) {
+  const { dated, url } = site[document];
+  return (
+    <>
+      <a href={url} target="_blank" rel="noopener noreferrer" className={textLink}>
+        {documentNames[document].toLowerCase()}
+      </a>
+      {dated && ` (${formatDate(dated)})`}
+    </>
+  );
+}
+
+function Section({ children, title }: { children: React.ReactNode; title: string }) {
+  return (
+    <section className="grid gap-x-12 gap-y-3 border-t border-line py-8 lg:grid-cols-3">
+      <h2 className="text-xl">{title}</h2>
+      <div className="lg:col-span-2">{children}</div>
+    </section>
   );
 }
 
 function WebsitePage({ site }: { site: Site }) {
   const sections: Array<[string, Statement]> = [
-    ['Data collection', site.dataCollection],
+    ['What they collect', site.dataCollection],
     ['Your rights', site.userRights],
-    ['Limits on liability', site.liability],
-    ['Cancelling and account closure', site.termination],
+    ['If something goes wrong', site.liability],
+    ['Leaving', site.termination],
   ];
 
   return (
@@ -47,45 +71,28 @@ function WebsitePage({ site }: { site: Site }) {
           All websites
         </Link>
         <h1 className="mt-6 text-4xl tracking-tight sm:text-5xl">{site.name}</h1>
+        <p className="mt-5 max-w-3xl text-xl leading-relaxed text-ink">{site.verdict}</p>
+        <p className="mb-12 mt-5 max-w-3xl text-sm text-quiet">
+          We read the US English <Document site={site} document="terms" /> and <Document site={site} document="privacy" /> on{' '}
+          {formatDate(site.readOn)}. This is a summary, not legal advice.
+        </p>
 
-        <div className="mt-10 grid gap-12 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
-            <h2 className="text-2xl">Summary</h2>
-            {sections.map(([title, statement]) => (
-              <div key={title}>
-                <h3 className="font-sans">{title}</h3>
-                <p>{statement.text}</p>
-                <Sources site={site} sources={statement.sources} />
-              </div>
+        <Section title="Worth knowing">
+          <ul className="space-y-5">
+            {site.risks.map((risk) => (
+              <li key={risk.text} className="text-ink">
+                {risk.text}
+                <Sources site={site} sources={risk.sources} />
+              </li>
             ))}
-            <h2 className="pt-4 text-2xl">Potential dangers</h2>
-            <ul className="list-disc space-y-4 pl-5">
-              {site.risks.map((risk) => (
-                <li key={risk.text}>
-                  {risk.text}
-                  <Sources site={site} sources={risk.sources} />
-                </li>
-              ))}
-            </ul>
-            <h2 className="pt-4 text-2xl">Overall assessment</h2>
-            <p>{site.verdict}</p>
-            <p className="text-sm text-quiet">This is a summary, not legal advice.</p>
-          </div>
-
-          <div className="space-y-2">
-            <h2 className="text-xl">About this summary</h2>
-            <p>{site.description}</p>
-            <p>We read it on {formatDate(site.readOn)}.</p>
-            {(['terms', 'privacy'] as const).map((document) => (
-              <p key={document}>
-                <a href={site[document].url} target="_blank" rel="noopener noreferrer" className="font-medium text-ink underline underline-offset-4 hover:text-teal-deep">
-                  {documentNames[document]}
-                </a>
-                {site[document].dated && <>, dated {formatDate(site[document].dated)}</>}
-              </p>
-            ))}
-          </div>
-        </div>
+          </ul>
+        </Section>
+        {sections.map(([title, statement]) => (
+          <Section key={title} title={title}>
+            <p>{statement.text}</p>
+            <Sources site={site} sources={statement.sources} />
+          </Section>
+        ))}
       </Container>
     </>
   );
