@@ -15,7 +15,7 @@ void test('does not match a different site that looks alike', () => {
   assert.equal(findSiteByUrl('https://notgoogle.com'), undefined)
   assert.equal(findSiteByUrl('https://google.com.example.org'), undefined)
   for (const typed of ['not a url', 'javascript://google.com', 'file:///google.com', '']) {
-    assert.throws(() => findSiteByUrl(typed), typed)
+    assert.throws(() => findSiteByUrl(typed))
   }
 })
 
