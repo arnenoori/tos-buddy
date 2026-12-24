@@ -20,7 +20,9 @@ export function AddWebsiteSection() {
               <h2 className="text-3xl tracking-tight sm:text-4xl">Missing a website?</h2>
               <p className="mt-3 text-lg text-ink">Give us its address and we&apos;ll look for its terms.</p>
             </div>
-            <AddWebsiteForm />
+            <div className="self-start rounded-3xl bg-white p-6">
+              <AddWebsiteForm />
+            </div>
           </div>
         </div>
       </Container>
