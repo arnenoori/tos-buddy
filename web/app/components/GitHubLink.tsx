@@ -6,7 +6,7 @@ const GitHubLink = () => {
       href={githubUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-ink hover:text-teal-deep"
+      className="-mx-3 grid size-11 place-items-center text-ink hover:text-teal-deep"
       aria-label="Source code on GitHub"
     >
       <svg viewBox="0 0 16 16" className="size-5" fill="currentColor" aria-hidden="true">

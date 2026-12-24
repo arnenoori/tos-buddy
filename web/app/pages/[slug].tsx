@@ -43,10 +43,10 @@ function WebsitePage({ site }: { site: Site }) {
       </Head>
 
       <Container className="pt-12 sm:pt-20">
-        <Link href="/websites" className="font-medium text-ink hover:text-teal-deep">
+        <Link href="/websites" className="inline-flex min-h-11 items-center font-medium text-ink hover:text-teal-deep">
           All websites
         </Link>
-        <h1 className="mt-6 text-4xl tracking-tight sm:text-5xl">{site.name}</h1>
+        <h1 className="mt-3 text-4xl tracking-tight sm:text-5xl">{site.name}</h1>
 
         <div className="mt-10 grid gap-12 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
@@ -69,7 +69,7 @@ function WebsitePage({ site }: { site: Site }) {
             </ul>
             <h2 className="pt-4 text-2xl">Overall assessment</h2>
             <p>{site.verdict}</p>
-            <p className="text-sm text-quiet">This is a summary, not legal advice.</p>
+            <p className="text-sm text-quiet">This is a summary of the US English versions, not legal advice.</p>
           </div>
 
           <div className="space-y-2">

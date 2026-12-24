@@ -6,7 +6,7 @@
   h1,
   h2,
   h3 {
-    @apply text-balance font-display font-bold text-ink;
+    @apply text-balance break-words font-display font-bold text-ink;
   }
 
   p {
