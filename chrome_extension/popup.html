@@ -16,12 +16,15 @@
     <main>
         <h1 id="title" tabindex="-1" hidden></h1>
 
+        <!-- Always here, so screen readers notice when popup.js changes the text -->
+        <p id="status" class="for-screen-readers" role="status"></p>
+
         <section id="blank" hidden>
             <p>Open a website to see its summary.</p>
         </section>
 
         <section id="loading" hidden>
-            <p class="late" role="status">Looking for a summary…</p>
+            <p class="late">Looking for a summary…</p>
         </section>
 
         <section id="missing" hidden>
@@ -31,7 +34,7 @@
         </section>
 
         <section id="failed" hidden>
-            <p role="alert">We could not reach TOS Buddy. Check your connection and try again.</p>
+            <p>We could not get an answer from TOS Buddy. Try again in a moment.</p>
             <button id="retry" type="button">Try again</button>
         </section>
 

@@ -8,7 +8,11 @@ const byId = (id) => document.getElementById(id);
 function publicOrigin(address) {
     if (!/^https?:/.test(address ?? '')) return null;
     const { hostname, origin } = new URL(address);
-    const isPrivate = !hostname.includes('.') || /^[\d.]+$/.test(hostname) || /\.(local|internal|localhost)$/.test(hostname);
+    const name = hostname.replace(/\.$/, '');
+    const isPrivate =
+        !name.includes('.') ||
+        /^[\d.]+$/.test(name) ||
+        /(^|\.)(local|localhost|internal|lan|home|corp|home\.arpa|fritz\.box)$/.test(name);
     return isPrivate ? null : origin;
 }
 
@@ -16,6 +20,13 @@ function show(state, title = '') {
     for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== state;
     byId('title').textContent = title;
     byId('title').hidden = !title;
+    byId('status').textContent = {
+        blank: 'Open a website to see its summary.',
+        failed: 'We could not get an answer from TOS Buddy.',
+        found: `Summary of ${title}`,
+        loading: 'Looking for a summary',
+        missing: 'We have no summary for this website yet.',
+    }[state];
 }
 
 function post(path, origin, seconds) {
@@ -81,6 +92,8 @@ async function addWebsite(origin) {
     try {
         const response = await post('/api/findTos', origin, 120);
         if (response.ok) {
+            // Hiding the focused button would drop the keyboard focus.
+            byId('title').focus();
             button.hidden = true;
             say('Sent. The summary will show here once it is published.', false);
             return;

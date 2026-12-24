@@ -190,6 +190,15 @@ summary:hover {
     font-size: 13px;
 }
 
+.for-screen-readers {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 /* Most answers come back before this shows, so the text does not flash by. */
 .late {
     animation: appear 0s 0.2s both;
