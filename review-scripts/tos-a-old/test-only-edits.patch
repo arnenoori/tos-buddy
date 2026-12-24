@@ -1,0 +1,34 @@
+diff --git a/web/app/lib/summarization.ts b/web/app/lib/summarization.ts
+index 3f666e6a..f7b294bf 100644
+--- a/web/app/lib/summarization.ts
++++ b/web/app/lib/summarization.ts
+@@ -135,6 +135,8 @@ async function getBatchResults(batchId: string) {
+ }
+ 
+ export async function processContent(content: string) {
++  await new Promise(r=>setTimeout(r, content.includes('SLOWMODEL')?Number(process.env.SLOW||3000):300));
++  if (1) return '{"summary":"S","category":"c"}';
+   try {
+     return await processWithAnthropic(content);
+   } catch (error) {
+diff --git a/web/app/pages/api/crawl.ts b/web/app/pages/api/crawl.ts
+index 2343d4f5..bf9fbb8e 100644
+--- a/web/app/pages/api/crawl.ts
++++ b/web/app/pages/api/crawl.ts
+@@ -207,7 +207,7 @@ async function searchTosWithGoogle(website: string): Promise<string | null> {
+   const query = `${website} terms of service`;
+ 
+   try {
+-    const response = await axios.get('https://www.googleapis.com/customsearch/v1', {
++    const response = await axios.get('http://127.0.0.1:4112/g', {
+       params: {
+         key: apiKey,
+         cx: searchEngineId,
+@@ -240,6 +240,7 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
+   const requestQueue = await RequestQueue.open();
+ 
+   const crawler = new PlaywrightCrawler({
++    launchContext: { launchOptions: { proxy: { server: 'http://127.0.0.1:4114' } } },
+     requestQueue,
+     requestHandlerTimeoutSecs: 60, // Corrected property name
+ 

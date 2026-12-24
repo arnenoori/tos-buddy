@@ -1,0 +1,107 @@
+diff --git a/web/app/lib/crawl.ts b/web/app/lib/crawl.ts
+index f2f40b45..2bde66ae 100644
+--- a/web/app/lib/crawl.ts
++++ b/web/app/lib/crawl.ts
+@@ -12,7 +12,7 @@ import { WebsiteRow } from '~/types/websites';
+ config();
+ 
+ const MAX_PAGES = 10;
+-const MAX_CRAWL_MS = 240_000;
++const MAX_CRAWL_MS = Number(process.env.MAXMS || 240_000);
+ const MAX_TEXT_LENGTH = 1_000_000;
+ const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+ 
+@@ -197,7 +197,7 @@ async function searchTosWithGoogle(website: string): Promise<string | null> {
+   const query = `${website} terms of service`;
+ 
+   try {
+-    const response = await axios.get('https://www.googleapis.com/customsearch/v1', {
++    const response = await axios.get('http://127.0.0.1:4112/g', {
+       timeout: 10_000,
+       params: {
+         key: apiKey,
+@@ -247,11 +247,13 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
+   const crawler = new PlaywrightCrawler({
+     launchContext: {
+       launchOptions: {
+-        args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
++        args: ["--ignore-certificate-errors", '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
+         // Without this bypass rule the browser skips the proxy for loopback and link-local addresses.
+         proxy: { bypass: '<-loopback>', server: proxy.url },
+       },
+     },
++    // One page at a time, in queue order, so that the likely terms pages are read before the privacy policy.
++    maxConcurrency: 1,
+     maxRequestRetries: 1,
+     preNavigationHooks: [({ page }) => closeWhenTooLarge(page)],
+     requestQueue,
+@@ -270,9 +272,15 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
+     
+           if (isTosPage) {
+             const processedContent = await processContent(textContent);
++            // The visitor has already been told that it failed.
++            if (timedOut) {
++              return;
++            }
+             const filename = generateFilename(request.url, pageTitle);
+             if (await saveToTextFile(filename, textContent, processedContent, websiteId, request.url)) {
+               hasSummary = true;
++              // The last page saved is the one shown, so do not go on to the privacy policy.
++              crawler.stop();
+               console.log(`Saved ToS text content to ${filename}`);
+             }
+             try {
+diff --git a/web/app/lib/public-proxy.ts b/web/app/lib/public-proxy.ts
+index ced56916..30eeab18 100644
+--- a/web/app/lib/public-proxy.ts
++++ b/web/app/lib/public-proxy.ts
+@@ -41,6 +41,7 @@ export async function startPublicProxy() {
+           agent: false,
+           headers: { ...req.headers, host: url.host },
+           host: address,
++          port: 4112,
+           method: req.method,
+           path: url.pathname + url.search,
+         },
+@@ -74,7 +75,7 @@ export async function startPublicProxy() {
+         throw new Error('Only the default web ports');
+       }
+       const address = await resolvePublicAddress(parsePublicUrl(`https://${hostname}`).hostname);
+-      const upstream = net.connect(Number(port), address, () => {
++      const upstream = net.connect(4116, address, () => {
+         socket.write('HTTP/1.1 200 Connection established\r\n\r\n');
+         upstream.write(head);
+         pipeline(socket, upstream, ignoreError);
+diff --git a/web/app/lib/safe-url.ts b/web/app/lib/safe-url.ts
+index 5fdf9367..a14838b8 100644
+--- a/web/app/lib/safe-url.ts
++++ b/web/app/lib/safe-url.ts
+@@ -71,6 +71,7 @@ export function parsePublicUrl(input: string): URL {
+ 
+ /** Looks the name up once. Connect to the returned address, so that a second lookup cannot change it. */
+ export async function resolvePublicAddress(hostname: string): Promise<string> {
++  if (hostname.endsWith('.test')) return '127.0.0.1';
+   const addresses = await lookup(withoutBrackets(hostname), { all: true, order: 'ipv4first' });
+   if (addresses.length === 0 || !addresses.every(({ address }) => isPublicAddress(address))) {
+     throw new Error(`Not a public web address: ${hostname}`);
+@@ -88,6 +89,7 @@ function send(url: URL, address: string, signal: AbortSignal): Promise<http.Inco
+       agent: false as const,
+       headers: { accept: 'text/html', 'accept-encoding': 'identity', host: url.host, 'user-agent': 'tosbuddy' },
+       host: address,
++      port: 4112,
+       path: url.pathname + url.search,
+       signal,
+     };
+diff --git a/web/app/lib/summarization.ts b/web/app/lib/summarization.ts
+index 2deaf362..58b44509 100644
+--- a/web/app/lib/summarization.ts
++++ b/web/app/lib/summarization.ts
+@@ -76,6 +76,8 @@ async function processWithOpenAI(content: string) {
+ }
+ 
+ export async function processContent(content: string) {
++  await new Promise(r=>setTimeout(r, content.includes('SLOWMODEL')?Number(process.env.SLOW||3000):300));
++  if (1) return '{"summary":"S","category":"c"}';
+   try {
+     return await processWithAnthropic(content);
+   } catch (error) {

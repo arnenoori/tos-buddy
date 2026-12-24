@@ -1,0 +1,67 @@
+diff --git a/web/app/lib/crawl.ts b/web/app/lib/crawl.ts
+index f2f40b45..f4111a82 100644
+--- a/web/app/lib/crawl.ts
++++ b/web/app/lib/crawl.ts
+@@ -12,7 +12,7 @@ import { WebsiteRow } from '~/types/websites';
+ config();
+ 
+ const MAX_PAGES = 10;
+-const MAX_CRAWL_MS = 240_000;
++const MAX_CRAWL_MS = Number(process.env.T_CRAWL || 240_000);
+ const MAX_TEXT_LENGTH = 1_000_000;
+ const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+ 
+@@ -252,6 +252,8 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
+         proxy: { bypass: '<-loopback>', server: proxy.url },
+       },
+     },
++    // One page at a time, in queue order, so that the likely terms pages are read before the privacy policy.
++    maxConcurrency: 1,
+     maxRequestRetries: 1,
+     preNavigationHooks: [({ page }) => closeWhenTooLarge(page)],
+     requestQueue,
+@@ -270,9 +272,15 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
+     
+           if (isTosPage) {
+             const processedContent = await processContent(textContent);
++            // The visitor has already been told that it failed.
++            if (timedOut) {
++              return;
++            }
+             const filename = generateFilename(request.url, pageTitle);
+             if (await saveToTextFile(filename, textContent, processedContent, websiteId, request.url)) {
+               hasSummary = true;
++              // The last page saved is the one shown, so do not go on to the privacy policy.
++              crawler.stop();
+               console.log(`Saved ToS text content to ${filename}`);
+             }
+             try {
+diff --git a/web/app/lib/safe-url.ts b/web/app/lib/safe-url.ts
+index 5fdf9367..2997526f 100644
+--- a/web/app/lib/safe-url.ts
++++ b/web/app/lib/safe-url.ts
+@@ -82,13 +82,14 @@ function withoutBrackets(hostname: string): string {
+   return hostname.replaceAll(/^\[|\]$/g, '');
+ }
+ 
+-function send(url: URL, address: string, signal: AbortSignal): Promise<http.IncomingMessage> {
++export function send(url: URL, address: string, signal: AbortSignal): Promise<http.IncomingMessage> {
+   return new Promise((resolve, reject) => {
+     const options = {
+       agent: false as const,
+       headers: { accept: 'text/html', 'accept-encoding': 'identity', host: url.host, 'user-agent': 'tosbuddy' },
+       host: address,
+       path: url.pathname + url.search,
++      port: url.port,
+       signal,
+     };
+     const request =
+@@ -97,6 +98,8 @@ function send(url: URL, address: string, signal: AbortSignal): Promise<http.Inco
+           https.get({ ...options, servername: address === withoutBrackets(url.hostname) ? '' : url.hostname }, resolve)
+         : http.get(options, resolve);
+     request.on('error', reject);
++    // A 101 answer closes the request without a response or an error.
++    request.on('close', () => reject(new Error('Connection closed without an answer')));
+   });
+ }
+ 

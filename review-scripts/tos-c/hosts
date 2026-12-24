@@ -1,0 +1,8 @@
+127.0.0.1 localhost
+11.1.1.1 site.test other.test
+11.1.1.2 evil.test
+11.1.1.1 mixed.test
+127.0.0.1 mixed.test
+127.0.0.1 private.test
+11.1.1.1 slow.test
+11.1.1.3 up1.test up2.test
