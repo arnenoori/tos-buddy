@@ -19,7 +19,7 @@ type ButtonProps = ButtonAsButton | ButtonAsLink
 
 export function Button({ className, ...props }: ButtonProps) {
   className = clsx(
-    'inline-flex justify-center rounded-2xl bg-blue-900 p-4 text-base font-semibold text-white hover:bg-blue-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 active:text-white/70',
+    'inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-ink px-5 text-base font-semibold text-white transition duration-150 hover:bg-ink-hover focus-visible:rounded-xl active:scale-[.97] disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100',
     className,
   )
 

@@ -1,6 +1,8 @@
+import clsx from 'clsx';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { Button } from '~/components/Button';
+import { field } from '~/components/field';
 
 type Status =
   | { kind: 'idle' }
@@ -53,10 +55,10 @@ export function AddWebsiteForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate>
-      <label htmlFor={id} className="text-base font-semibold">
+      <label htmlFor={id} className="font-semibold text-ink">
         Website address
       </label>
-      <div className="mt-3 flex rounded-3xl bg-white py-2.5 pr-2.5 focus-within:ring-2 focus-within:ring-blue-900">
+      <div className="mt-2 flex gap-3">
         <input
           id={id}
           type="text"
@@ -67,7 +69,7 @@ export function AddWebsiteForm() {
           placeholder="example.com"
           aria-describedby={`${id}-status`}
           aria-invalid={status.kind === 'error'}
-          className="-my-2.5 min-w-0 flex-auto border-0 bg-transparent pl-6 pr-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-0"
+          className={field}
           value={address}
           onChange={(event) => {
             setAddress(event.target.value);
@@ -80,14 +82,14 @@ export function AddWebsiteForm() {
           Add
         </Button>
       </div>
-      <p id={`${id}-status`} role="status" className="mt-3 min-h-[3rem] text-base">
+      <p id={`${id}-status`} role="status" className={clsx('mt-3 min-h-[3.25rem]', status.kind === 'error' && 'text-error')}>
         {status.kind === 'sending' && 'Looking for their terms. This can take up to a minute.'}
         {status.kind === 'error' && status.message}
         {status.kind === 'done' && (
           <>
             {status.message}{' '}
             {status.path && (
-              <Link href={status.path} className="font-semibold underline">
+              <Link href={status.path} className="font-semibold text-ink underline underline-offset-4 hover:text-teal-deep">
                 Read the summary
               </Link>
             )}

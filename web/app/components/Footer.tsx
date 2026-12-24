@@ -3,13 +3,10 @@ import { Logo } from '~/components/Logo'
 
 export function Footer() {
   return (
-    <footer className="flex-none py-16">
-      <Container className="flex flex-col items-center justify-between md:flex-row">
-        <Logo className="h-12 w-auto text-slate-900" />
-        <p className="mt-6 text-base text-slate-500 md:mt-0">
-          Copyright &copy; {new Date().getFullYear()} tosbuddy. All
-          rights reserved.
-        </p>
+    <footer className="mt-24 border-t border-line py-10">
+      <Container className="flex flex-col justify-between gap-6 text-sm text-quiet sm:flex-row sm:items-center">
+        <Logo className="h-7 w-auto self-start sm:self-auto" />
+        <p>&copy; {new Date().getFullYear()} TOS Buddy</p>
       </Container>
     </footer>
   )

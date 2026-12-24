@@ -1,8 +1,7 @@
 import { Hero } from '~/components/Hero'
-import { Newsletter } from '~/components/Newsletter'
+import { AddWebsiteSection } from '~/components/AddWebsiteSection'
 import { FeaturedSites } from '~/components/FeaturedSites'
 import { type SiteCard, sites, toCard } from '~/lib/sites'
-import MainLayout from './(main)/layout'
 
 export function getStaticProps() {
   const newest = sites.toSorted((a, b) => b.readOn.localeCompare(a.readOn))
@@ -11,12 +10,10 @@ export function getStaticProps() {
 
 export default function Home({ count, featured }: { count: number; featured: Array<SiteCard> }) {
   return (
-    <MainLayout>
-      <>
-        <Hero count={count} />
-        <FeaturedSites sites={featured} />
-        <Newsletter />
-      </>
-    </MainLayout>
+    <>
+      <Hero count={count} />
+      <FeaturedSites sites={featured} />
+      <AddWebsiteSection />
+    </>
   )
 }

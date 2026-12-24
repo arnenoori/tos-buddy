@@ -1,5 +1,6 @@
-import { Button } from '~/components/Button';
+import clsx from 'clsx';
 import { Container } from '~/components/Container';
+import { field } from '~/components/field';
 import { Logo } from '~/components/Logo';
 import Link from 'next/link';
 import GitHubLink from './GitHubLink';
@@ -26,51 +27,52 @@ export function Header() {
     }
   };
 
+  const closeSearch = () => {
+    setIsSearchExpanded(false);
+    setSearchQuery('');
+    setSearchResults([]);
+  };
+
   return (
-    <header className="relative z-50 flex-none lg:pt-11">
-      <Container className="flex flex-wrap items-center justify-between lg:flex-nowrap">
-        <div className="mt-10 lg:mt-0 lg:grow lg:basis-0">
-          <Link href="/" legacyBehavior>
-            <a>
-              <Logo className="w-48 h-auto text-slate-900" />
-            </a>
+    <header className="relative z-20 py-5">
+      <Container className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <Link href="/">
+          <Logo className="h-8 w-auto" />
+        </Link>
+        <div className="flex items-center gap-x-6">
+          <Link href="/websites" className="font-medium text-ink hover:text-teal-deep">
+            Websites
           </Link>
-        </div>
-        <div className="flex items-center space-x-6">
+          <Link href="/add-a-website" className="font-medium text-ink hover:text-teal-deep">
+            Add a website
+          </Link>
           <GitHubLink />
-          <Link href="/add-a-website" legacyBehavior>
-            <a className="text-sm font-semibold leading-6 text-gray-900">
-              Add a Website
-            </a>
-          </Link>
-          <Button href="/websites">View all websites</Button>
-          <div className="relative">
-            <div className="flex items-center">
+          <div className="relative flex items-center gap-2">
+            {isSearchExpanded && (
               <input
                 type="search"
-                className={`block w-48 rounded-md border-0 py-1.5 pl-10 pr-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 ${
-                  isSearchExpanded ? 'block' : 'hidden'
-                }`}
+                aria-label="Search websites"
+                className={clsx(field, 'w-48')}
                 placeholder="Search"
                 value={searchQuery}
                 onChange={handleSearchChange}
               />
-              <button
-                type="button"
-                className="p-2 text-gray-400 hover:text-gray-500"
-                onClick={() => setIsSearchExpanded(!isSearchExpanded)}
-              >
-                <MagnifyingGlassIcon className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
+            )}
+            <button
+              type="button"
+              aria-label="Search"
+              aria-expanded={isSearchExpanded}
+              className="-m-2 p-2 text-ink hover:text-teal-deep"
+              onClick={() => setIsSearchExpanded(!isSearchExpanded)}
+            >
+              <MagnifyingGlassIcon className="size-5" aria-hidden="true" />
+            </button>
             {isSearchExpanded && searchResults.length > 0 && (
-              <ul className="absolute right-0 w-48 py-2 mt-2 bg-white border border-gray-200 rounded-md shadow-lg top-full">
+              <ul className="absolute right-0 top-full mt-2 w-56 rounded-xl border border-line bg-white py-2 shadow-lg shadow-ink/5">
                 {searchResults.map((site) => (
                   <li key={site.slug}>
-                    <Link href={`/${site.name}`} legacyBehavior>
-                      <a className="block px-4 py-2 text-sm text-gray-900 hover:bg-gray-100">
-                        {site.name}
-                      </a>
+                    <Link href={`/${site.name}`} onClick={closeSearch} className="block px-4 py-2 text-ink hover:bg-surface">
+                      {site.name}
                     </Link>
                   </li>
                 ))}

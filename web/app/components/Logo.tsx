@@ -4,9 +4,9 @@ export function Logo(props: React.ComponentPropsWithoutRef<'img'>) {
   return (
     <img
       src="/images/tosbuddy-logo-wordmark--light.svg"
-      alt="Tosbuddy Logo"
-      width={478}
-      height={178}
+      alt="TOS Buddy"
+      width={422}
+      height={98}
       {...props}
     />
   );

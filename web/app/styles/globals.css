@@ -1,143 +1,23 @@
-@config "../tailwind.config.js";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html {
-  scroll-behavior: smooth;
-}
-
-/* styles/global.css */
-:root {
-  --font-inter: 'Inter', sans-serif;
-  --font-dm-sans: 'DM Sans', serif;
-}
-
-body {
-  font-family: var(--font-inter);
-  background-color: white; /* Ensure background color is set */
-  -webkit-font-smoothing: antialiased; /* Ensure antialiasing */
-  -moz-osx-font-smoothing: grayscale; /* Ensure antialiasing */
-}
-
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-dm-sans);
-}
-
-.h1:not(.prose *):not(.overwrite),
-.h2:not(.prose *):not(.overwrite),
-.h3:not(.prose *):not(.overwrite),
-.h4:not(.prose *):not(.overwrite),
-.h5:not(.prose *):not(.overwrite),
-.h6:not(.prose *):not(.overwrite) {
-  @apply text-scale-1200;
-  margin-bottom: 16px;
-}
-
-.h1:not(.prose *):not(.overwrite) {
-  @apply text-4xl;
-}
-
-.h2:not(.prose *):not(.overwrite) {
-  @apply text-3xl;
-}
-
-.h3:not(.prose *):not(.overwrite) {
-  @apply text-2xl;
-}
-
-.h4:not(.prose *):not(.overwrite) {
-  @apply text-xl;
-}
-
-.h5:not(.prose *):not(.overwrite) {
-  @apply text-xl;
-}
-
-.h1:not(.prose *):not(.overwrite),
-.h2:not(.prose *):not(.overwrite) {
-  line-height: 1.2 !important;
-}
-
-@media only screen and (max-width: 960px) {
-  .h1:not(.prose *):not(.overwrite) {
-    font-size: 2.2rem !important;
+@layer base {
+  h1,
+  h2,
+  h3 {
+    @apply text-balance font-display font-bold text-ink;
   }
-  .h2:not(.prose *):not(.overwrite) {
-    font-size: 2rem !important;
-  }
-}
 
-@media only screen and (max-width: 720px) {
-  .h1:not(.prose *):not(.overwrite) {
-    font-size: 2rem !important;
+  p {
+    @apply text-pretty;
   }
-  .h2:not(.prose *):not(.overwrite) {
-    font-size: 1.8rem !important;
+
+  :focus-visible {
+    @apply rounded outline outline-2 outline-offset-4 outline-teal-deep;
   }
-}
-
-@media only screen and (max-width: 520px) {
-  .h1:not(.prose *):not(.overwrite) {
-    font-size: 1.8rem !important;
-  }
-  .h2:not(.prose *):not(.overwrite) {
-    font-size: 1.6rem !important;
-  }
-}
-
-.p:not(.prose *):not(.overwrite) {
-  @apply text-scale-1100;
-  margin-bottom: 16px;
-}
-
-.small:not(.prose *):not(.overwrite) {
-  @apply text-xs text-scale-900;
-}
-
-.sbui-border-fix select {
-  @apply border-solid;
-  border-width: 1px;
 }
 
 ::selection {
-  background-color: #6ee7b7;
-  color: #333 !important;
-}
-
-.section--bg-masked {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  /* overflow: visible; */
-}
-
-.section--bg {
-  @apply bg-scale-100 dark:bg-scale-200;
-  position: relative;
-  height: 100%;
-  width: 100%;
-  top: 0;
-  left: 0;
-  transform-origin: center;
-}
-
-.h-full {
-  height: 100%;
-}
-
-.min-h-full {
-  min-height: 100%;
-}
-
-.flex {
-  display: flex;
-}
-
-.w-full {
-  width: 100%;
-}
-
-.flex-col {
-  flex-direction: column;
+  background-color: #b9f0ea;
 }

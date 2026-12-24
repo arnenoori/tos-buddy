@@ -13,7 +13,7 @@ export function BackgroundImage({
   return (
     <div
       className={clsx(
-        'absolute inset-0 overflow-hidden bg-indigo-50',
+        'absolute inset-0 overflow-hidden bg-surface',
         className,
       )}
     >
