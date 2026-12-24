@@ -77,7 +77,7 @@ function WebsitePage({ site }: { site: Site }) {
                   </ul>
                   <h3>Overall assessment</h3>
                   <p>{site.verdict}</p>
-                  <p className="text-sm text-gray-900">This is a summary, not legal advice.</p>
+                  <p className="text-sm text-gray-900">This is a summary of the US English versions, not legal advice.</p>
                 </div>
               </div>
 

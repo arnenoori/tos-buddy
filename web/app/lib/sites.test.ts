@@ -6,6 +6,9 @@ void test('finds a site from any address on it', () => {
   assert.equal(findSiteByUrl('https://www.google.com/search?q=x')?.name, 'Google')
   assert.equal(findSiteByUrl('https://open.spotify.com/album/1')?.name, 'Spotify')
   assert.equal(findSiteByUrl('zoom.us')?.name, 'Zoom')
+  for (const typed of ['  google.com ', 'google.com.', 'google.com/?next=https://a.b', 'GOOGLE.com:443']) {
+    assert.equal(findSiteByUrl(typed)?.name, 'Google', typed)
+  }
 })
 
 void test('does not match a different site that looks alike', () => {
