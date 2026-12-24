@@ -252,6 +252,8 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
         proxy: { bypass: '<-loopback>', server: proxy.url },
       },
     },
+    // One page at a time, in queue order, so that the likely terms pages are read before the privacy policy.
+    maxConcurrency: 1,
     maxRequestRetries: 1,
     preNavigationHooks: [({ page }) => closeWhenTooLarge(page)],
     requestQueue,
@@ -270,9 +272,15 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
     
           if (isTosPage) {
             const processedContent = await processContent(textContent);
+            // The visitor has already been told that it failed.
+            if (timedOut) {
+              return;
+            }
             const filename = generateFilename(request.url, pageTitle);
             if (await saveToTextFile(filename, textContent, processedContent, websiteId, request.url)) {
               hasSummary = true;
+              // The last page saved is the one shown, so do not go on to the privacy policy.
+              crawler.stop();
               console.log(`Saved ToS text content to ${filename}`);
             }
             try {
