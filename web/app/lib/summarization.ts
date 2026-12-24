@@ -6,7 +6,6 @@ import OpenAI from 'openai';
 config();
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY! });
 
 const TOS_PROMPT = `
 Analyze the following Terms of Service document and produce a JSON response that simplifies the key sections for a general audience. If certain key sections (such as "Data Collection", "User Rights", "Limitations of Liability", "Cancellation & Termination") exist, summarize them. Additionally, evaluate the document for any potential dangers or unfavorable terms to the user, such as excessive data collection, limited user rights, or other restrictive conditions. Highlight these in a separate section within the JSON.
@@ -54,6 +53,8 @@ async function processWithAnthropic(content: string) {
 }
 
 async function processWithOpenAI(content: string) {
+  // Made here because it throws without a key, and the key is optional.
+  const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY! });
   const response = await openai.chat.completions.create({
     model: "gpt-4",
     messages: [
@@ -79,7 +80,7 @@ export async function processContent(content: string) {
   try {
     return await processWithAnthropic(content);
   } catch (error) {
-    if (error.response && error.response.status === 429) {
+    if (error.status === 429) {
       console.warn('Rate limit exceeded for Anthropic API, switching to OpenAI:', error.message);
       return await processWithOpenAI(content);
     } else {

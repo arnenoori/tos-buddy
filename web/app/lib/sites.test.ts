@@ -6,12 +6,17 @@ void test('finds a site from any address on it', () => {
   assert.equal(findSiteByUrl('https://www.google.com/search?q=x')?.name, 'Google')
   assert.equal(findSiteByUrl('https://open.spotify.com/album/1')?.name, 'Spotify')
   assert.equal(findSiteByUrl('zoom.us')?.name, 'Zoom')
+  for (const typed of ['  google.com ', 'google.com.', 'google.com/?next=https://a.b', 'GOOGLE.com:443']) {
+    assert.equal(findSiteByUrl(typed)?.name, 'Google', typed)
+  }
 })
 
 void test('does not match a different site that looks alike', () => {
   assert.equal(findSiteByUrl('https://notgoogle.com'), undefined)
   assert.equal(findSiteByUrl('https://google.com.example.org'), undefined)
-  assert.throws(() => findSiteByUrl('not a url'))
+  for (const typed of ['not a url', 'javascript://google.com', 'file:///google.com', '']) {
+    assert.throws(() => findSiteByUrl(typed))
+  }
 })
 
 void test('every summary names a source for every statement', () => {

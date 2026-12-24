@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import { Button } from '~/components/Button';
 import { field } from '~/components/field';
+import { parseWebAddress } from '~/lib/web-address';
 
 type Status =
   | { kind: 'idle' }
@@ -14,7 +15,7 @@ const FALLBACK_ERROR = 'Something went wrong on our side. Please try again later
 
 function isWebAddress(value: string) {
   try {
-    return new URL(value.includes('://') ? value : `https://${value}`).hostname.includes('.');
+    return parseWebAddress(value).host.includes('.');
   } catch {
     return false;
   }
@@ -71,18 +72,17 @@ export function AddWebsiteForm() {
           aria-invalid={status.kind === 'error'}
           className={field}
           value={address}
+          readOnly={isSending}
           onChange={(event) => {
             setAddress(event.target.value);
-            if (!isSending) {
-              setStatus({ kind: 'idle' });
-            }
+            setStatus({ kind: 'idle' });
           }}
         />
-        <Button type="submit" disabled={isSending}>
+        <Button type="submit" aria-disabled={isSending} className="aria-disabled:opacity-60 aria-disabled:hover:bg-ink">
           Add
         </Button>
       </div>
-      <p id={`${id}-status`} role="status" className={clsx('mt-3 min-h-[3.25rem]', status.kind === 'error' && 'text-error')}>
+      <p id={`${id}-status`} role="status" className={clsx('mt-3 empty:mt-0', status.kind === 'error' && 'text-error')}>
         {status.kind === 'sending' && 'Looking for their terms. This can take up to a minute.'}
         {status.kind === 'error' && status.message}
         {status.kind === 'done' && (

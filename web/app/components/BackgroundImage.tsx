@@ -19,7 +19,7 @@ export function BackgroundImage({
     >
       <Image
         className={clsx(
-          'absolute top-0',
+          'absolute top-0 opacity-90',
           position === 'left' &&
             'left-0 translate-x-[-55%] translate-y-[-10%] -scale-x-100 sm:left-1/2 sm:translate-x-[-98%] sm:translate-y-[-6%] lg:translate-x-[-106%] xl:translate-x-[-122%]',
           position === 'right' &&

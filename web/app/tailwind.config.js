@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./components/**/*.tsx', './pages/**/*.tsx'],
+  content: ['./components/**/*.{ts,tsx}', './pages/**/*.tsx'],
   theme: {
     extend: {
       borderRadius: {
@@ -8,6 +8,7 @@ module.exports = {
       },
       colors: {
         body: '#3f5568',
+        edge: '#7d94a3',
         error: '#b42318',
         ink: { DEFAULT: '#023557', hover: '#0a4a75' },
         line: '#d9e6ec',

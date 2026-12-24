@@ -64,10 +64,10 @@ function WebsitePage({ site }: { site: Site }) {
       <PageMeta title={`${site.name} terms of service, summarized | TOS Buddy`} description={site.verdict} />
 
       <Container className="pt-12 sm:pt-20">
-        <Link href="/websites" className="font-medium text-ink hover:text-teal-deep">
+        <Link href="/websites" className="inline-flex min-h-11 items-center font-medium text-ink hover:text-teal-deep">
           All websites
         </Link>
-        <h1 className="mt-6 text-4xl tracking-tight sm:text-5xl">{site.name}</h1>
+        <h1 className="mt-3 text-4xl tracking-tight sm:text-5xl">{site.name}</h1>
         <p className="mt-5 max-w-3xl text-xl leading-relaxed text-ink">{site.verdict}</p>
         <p className="mb-12 mt-5 max-w-3xl text-sm text-quiet">
           We read the US English <Document site={site} document="terms" /> and <Document site={site} document="privacy" /> on{' '}
