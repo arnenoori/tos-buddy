@@ -2,6 +2,7 @@ import os
 from supabase import create_client, Client
 from dotenv import load_dotenv
 import requests
+from urllib.parse import urlsplit
 
 # load environment variables from .env.local file
 load_dotenv(dotenv_path='.env.local')
@@ -31,6 +32,11 @@ def ensure_terms_of_service():
         if not tos_data:
             # findTos adds the terms of service row itself, so a failed site is tried again on the next run
             url = site['url']
+            # findTos files the terms under the bare address, so it would add them to another row than this one
+            parts = urlsplit(url)
+            if url != f"{parts.scheme}://{parts.netloc}":
+                print(f"Skipping {url}: change it to {parts.scheme}://{parts.netloc} in the websites table first")
+                continue
             payload = {'url': url}
             try:
                 response = requests.post('http://localhost:3000/api/findTos', json=payload)
