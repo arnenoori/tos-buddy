@@ -32,11 +32,13 @@ export default function WebsiteTileGrid({
                 </div>
                 <div className="w-20 h-20 flex-shrink-0 rounded-full">
                   {website.logo_svg ? (
-                    <div
-                      className="w-full h-full flex items-center justify-center"
-                      dangerouslySetInnerHTML={{ __html: website.logo_svg }}
-                      style={{ maxWidth: '100%', maxHeight: '100%' }}
-                    />
+                    <div className="w-full h-full flex items-center justify-center">
+                      <img
+                        src={`data:image/svg+xml,${encodeURIComponent(website.logo_svg)}`}
+                        alt=""
+                        className="max-w-full max-h-full"
+                      />
+                    </div>
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-gray-200 rounded-full">
                       <span className="text-gray-900"></span>

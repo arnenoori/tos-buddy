@@ -2,6 +2,7 @@ import os
 from supabase import create_client, Client
 from dotenv import load_dotenv
 import requests
+from urllib.parse import urlsplit
 
 # load environment variables from .env.local file
 load_dotenv(dotenv_path='.env.local')
@@ -18,7 +19,7 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def ensure_terms_of_service():
     """
-    Ensures every website has an associated terms of service by creating missing entries and running the crawler.
+    Ensures every website has an associated terms of service by running the crawler for the ones without.
     """
     response = supabase.table('websites').select('*').execute()
     websites = response.data
@@ -29,31 +30,20 @@ def ensure_terms_of_service():
         tos_data = tos_response.data
         
         if not tos_data:
-            # create a new terms of service entry for the website
-            new_tos = {
-                'website_id': site['id'],
-                'simplified_content': None,
-                'tos_url': site.get('tos_url'),
-                'file_path': None,
-                'created_at': 'now()',
-                'updated_at': 'now()',
-                'version': 1
-            }
-            supabase.table('terms_of_service').insert(new_tos).execute()
-            
-            # initiate a crawl for the terms of service
+            # findTos adds the terms of service row itself, so a failed site is tried again on the next run
             url = site['url']
+            # findTos files the terms under the bare address, so it would add them to another row than this one
+            parts = urlsplit(url)
+            if url != f"{parts.scheme}://{parts.netloc}":
+                print(f"Skipping {url}: change it to {parts.scheme}://{parts.netloc} in the websites table first")
+                continue
             payload = {'url': url}
             try:
-                response = requests.post('http://localhost:3000/api/crawl', json=payload)
-                if response.status_code == 200:
-                    crawl_data = response.json()
-                    site['last_crawled'] = crawl_data['last_crawled']
-                    supabase.table('websites').update(site).eq('id', site['id']).execute()
-                else:
-                    print(f"Error processing last_crawled for {url}: {response.text}")
+                response = requests.post('http://localhost:3000/api/findTos', json=payload)
+                if response.status_code != 200:
+                    print(f"Error crawling {url}: {response.text}")
             except Exception as e:
-                print(f"Error processing last_crawled for {url}: {e}")
+                print(f"Error crawling {url}: {e}")
 
 def main():
     """

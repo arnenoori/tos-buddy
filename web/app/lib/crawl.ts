@@ -1,50 +1,76 @@
-// api/crawl.ts
-// Handles the main crawling functionality, orchestrating the different parts of the API.
-import { PlaywrightCrawler, RequestQueue } from 'crawlee';
+// Handles the main crawling functionality, used by api/findTos.
+import { Configuration, PlaywrightCrawler, RequestQueue } from 'crawlee';
 import axios from 'axios';
+import type { Page } from 'playwright';
+import { startPublicProxy } from '~/lib/public-proxy';
+import { fetchPublicText, parsePublicUrl } from '~/lib/safe-url';
 import { processContent } from '~/lib/summarization';
+import { OTHER, parseSummary, rankTermsPage, sortTermsLinks, type Summary, TERMS } from '~/lib/terms-page';
 import { createClient } from '@supabase/supabase-js';
 import { config } from 'dotenv';
 import { WebsiteRow } from '~/types/websites';
 
 config();
 
+const MAX_PAGES = 10;
+const MAX_CRAWL_MS = 240_000;
+const MAX_TEXT_LENGTH = 1_000_000;
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+const MAX_SAVE_MS = 10_000;
+
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
-async function saveToTextFile(filename: string, content: string, processedContent: string, websiteId: number, tosUrl: string): Promise<void> {
-  const { data: uploadData, error: uploadError } = await supabase.storage
+async function uploadText(filename: string, content: string): Promise<string | null> {
+  const { data, error } = await supabase.storage
     .from('terms_of_service')
     .upload(filename, content, {
       cacheControl: '3600',
       upsert: false
     });
 
-  if (uploadError) {
-    console.error('Error uploading ToS file to Supabase Storage:', uploadError.message);
-    return;
+  if (error) {
+    console.error('Error uploading ToS file to Supabase Storage:', error.message);
+    return null;
   }
 
-  console.log('ToS file uploaded to Supabase Storage:', uploadData);
+  console.log('ToS file uploaded to Supabase Storage:', data);
+  return data.path;
+}
 
-  const { data, error } = await supabase
+async function insertTerms(websiteId: number, processedContent: string, tosUrl: string, filePath: string): Promise<boolean> {
+  const { error } = await supabase
     .from('terms_of_service')
     .insert([
       {
         website_id: websiteId,
         simplified_content: processedContent,
         tos_url: tosUrl,
-        file_path: uploadData.path, // Corrected property name
+        file_path: filePath,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         version: 1 // Assuming versioning starts at 1, adjust accordingly
       }
-    ]);
+    ])
+    .abortSignal(AbortSignal.timeout(MAX_SAVE_MS));
 
   if (error) {
     console.error('Error inserting ToS data into Supabase:', error.message);
-  } else {
-    console.log('ToS data inserted into Supabase:', data);
+    return false;
   }
+
+  console.log('ToS data inserted into Supabase:', tosUrl);
+  return true;
+}
+
+async function hasSavedTerms(websiteId: number): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('terms_of_service')
+    .select('id')
+    .eq('website_id', websiteId)
+    .limit(1);
+
+  // When this cannot be checked, assume there are some: no new document is better than the wrong one.
+  return error !== null || data.length > 0;
 }
 
 export async function getWebsiteData(initialUrl: string): Promise<{ websiteId: number; siteName: string } | null> {
@@ -73,9 +99,8 @@ export async function getWebsiteData(initialUrl: string): Promise<{ websiteId: n
   // Extract metadata from the website
   let siteName = '';
   try {
-    const response = await axios.get(initialUrl);
-    const html = response.data;
-    const titleMatch = html.match(/<title>(.*?)<\/title>/i);
+    const html = await fetchPublicText(initialUrl);
+    const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
     if (titleMatch) {
       const title = titleMatch[1].trim();
       const pipeIndex = title.indexOf('|');
@@ -138,25 +163,7 @@ function splitCamelCase(str: string): string {
   return str.split(/(?=[A-Z])/).map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
-export default async function handler(req, res) {
-  const { url } = req.body;
-
-  if (!url) {
-    return res.status(400).json({ error: 'URL is required' });
-  }
-
-  const websiteData = await getWebsiteData(url);
-
-  if (!websiteData) {
-    return res.status(500).json({ error: 'Failed to process the website data' });
-  }
-
-  // Further processing logic here...
-
-  res.status(200).json({ message: 'Website data processed successfully', websiteData });
-}
-
-  async function updateWebsiteData(websiteId: number, parsedContent: { category?: string; summary?: string }, initialUrl: string, requestUrl: string, siteName: string, normalizedUrl: string) {
+  async function updateWebsiteData(websiteId: number, parsedContent: Summary, initialUrl: string, requestUrl: string, siteName: string, normalizedUrl: string) {
     const { error: websiteError } = await supabase
       .from('websites')
       .select('*')
@@ -184,8 +191,8 @@ export default async function handler(req, res) {
       .eq('id', websiteId);
   }
 
-// Function to generate filename based on website name and document title
-function generateFilename(urlString: string, pageTitle: string): string {
+// A name of its own for every save. example.com and example.org share a site name, and a website can be crawled again.
+function generateFilename(urlString: string, pageTitle: string, websiteId: number): string {
   const urlObj = new URL(urlString);
   const domainParts = urlObj.hostname.replace(/^(www\.)?/, '').split('.');
   const siteName = domainParts.length > 2 ? domainParts.at(-2) : domainParts[0];
@@ -198,7 +205,7 @@ function generateFilename(urlString: string, pageTitle: string): string {
     label = 'privacy_policy';
   }
 
-  return `${siteName}_${label}.txt`;
+  return `${siteName}_${label}_${websiteId}_${Date.now()}.txt`;
 }
 
 async function searchTosWithGoogle(website: string): Promise<string | null> {
@@ -208,6 +215,7 @@ async function searchTosWithGoogle(website: string): Promise<string | null> {
 
   try {
     const response = await axios.get('https://www.googleapis.com/customsearch/v1', {
+      timeout: 10_000,
       params: {
         key: apiKey,
         cx: searchEngineId,
@@ -235,36 +243,83 @@ async function searchTosWithGoogle(website: string): Promise<string | null> {
 
 export async function crawlTos(websiteData: { websiteId: number; siteName: string; url: string }) {
   const { websiteId, siteName, url } = websiteData;
+  let foundTerms = false;
+  let hasSummary = false;
+  let saving = Promise.resolve(false);
+  let timedOut = false;
 
   console.log('Starting ToS crawling for URL:', url);
-  const requestQueue = await RequestQueue.open();
+  // A queue of its own, so that crawls running side by side do not pick up each other's pages.
+  const crawlConfig = new Configuration({ persistStorage: false });
+  const requestQueue = await RequestQueue.open(null, { config: crawlConfig });
+  let pageCount = 0;
+  /** `rank` says what the link to a page promised. The website's own home page has none. */
+  const addPage = async (pageUrl: string, rank?: number, maxPages = MAX_PAGES) => {
+    if (pageCount < maxPages && isPublicUrl(pageUrl)) {
+      const { wasAlreadyPresent } = await requestQueue.addRequest({ url: pageUrl, userData: { rank } });
+      if (!wasAlreadyPresent) {
+        pageCount++;
+      }
+    }
+  };
 
+  const proxy = await startPublicProxy();
   const crawler = new PlaywrightCrawler({
+    launchContext: {
+      launchOptions: {
+        args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
+        // Without this bypass rule the browser skips the proxy for loopback and link-local addresses.
+        proxy: { bypass: '<-loopback>', server: proxy.url },
+      },
+    },
+    // One page at a time, in queue order, so that the likely terms pages are read before the privacy policy.
+    maxConcurrency: 1,
+    maxRequestRetries: 1,
+    preNavigationHooks: [({ page }) => closeWhenTooLarge(page)],
     requestQueue,
     requestHandlerTimeoutSecs: 60, // Corrected property name
 
-    async requestHandler({ request, page, enqueueLinks }) {
+    async requestHandler({ request, page }) {
       try {
-        if (request.userData.isTosPage) {
+        const linkRank: number | undefined = request.userData.rank;
+        if (linkRank !== undefined) {
           console.log('Processing ToS page:', request.url);
           const pageTitle = await page.title();
-          const textContent = await page.evaluate(() => document.body.innerText);
+          const textContent = await page.evaluate((max) => document.body.innerText.slice(0, max), MAX_TEXT_LENGTH);
     
           // Check if the page content contains common ToS keywords
           const tosKeywords = ['terms of service', 'terms and conditions', 'user agreement'];
           const isTosPage = tosKeywords.some(keyword => textContent.toLowerCase().includes(keyword));
     
           if (isTosPage) {
+            // The last page saved is the one shown. So a privacy policy, or a page that only names the terms in
+            // its footer, counts when there are no terms at all.
+            const titleRank = rankTermsPage(pageTitle);
+            if ((titleRank === OTHER ? linkRank : titleRank) === TERMS) {
+              foundTerms = true;
+            } else if (foundTerms || (await hasSavedTerms(websiteId))) {
+              console.log('Not the terms of a website that has them, skipping:', request.url);
+              return;
+            }
+
             const processedContent = await processContent(textContent);
-            const filename = generateFilename(request.url, pageTitle);
-            await saveToTextFile(filename, textContent, processedContent, websiteId, request.url);
-            console.log(`Saved ToS text content to ${filename}`);
-            try {
-              const parsedContent = JSON.parse(processedContent);
+            const parsedContent = parseSummary(processedContent);
+            if (!parsedContent) {
+              console.error('No usable summary for:', request.url, processedContent);
+              return;
+            }
+
+            // Once the time is up the visitor has been told that it failed, so nothing may be published.
+            const filePath = timedOut ? null : await uploadText(generateFilename(request.url, pageTitle, websiteId), textContent);
+            if (!filePath || timedOut) {
+              return;
+            }
+            saving = insertTerms(websiteId, processedContent, request.url, filePath);
+            if (await saving) {
+              hasSummary = true;
+              crawler.stop();
+              console.log(`Saved ToS text content to ${filePath}`);
               await updateWebsiteData(websiteId, parsedContent, url, request.url, siteName, url);
-            } catch (jsonError) {
-              console.error('Error parsing processed content JSON:', jsonError.message);
-              console.error('Processed content:', processedContent);
             }
           } else {
             console.log('Page does not contain ToS content, skipping:', request.url);
@@ -283,14 +338,13 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
           }
     
           const tosLinks = await page.$$eval('a', (anchors: Array<HTMLAnchorElement>) =>
-            anchors.flatMap((a) =>
-              /terms|tos|privacy/i.test(a.textContent || '') || /terms|tos|privacy/i.test(a.href || '')
-                ? [a.href]
-                : [],
+            anchors.flatMap(({ href, textContent }) =>
+              /terms|tos|privacy|user.?agreement/i.test(`${textContent} ${href}`) ? [{ href, text: textContent || '' }] : []
             )
           );
-          for (const link of tosLinks) {
-            await requestQueue.addRequest({ url: link, userData: { isTosPage: true } });
+          for (const { href, rank } of sortTermsLinks(tosLinks)) {
+            // Keeps one page free for the Google result.
+            await addPage(href, rank, MAX_PAGES - 1);
           }
         }
       } catch (error) {
@@ -301,30 +355,85 @@ export async function crawlTos(websiteData: { websiteId: number; siteName: strin
     async failedRequestHandler({ request }) {
       console.error(`Request ${request.url} failed too many times.`);
     },
+  }, crawlConfig);
+
+  // Without this the second run throws our queue away and opens an empty one.
+  const runOptions = { purgeRequestQueue: false };
+  const crawl = async () => {
+    await addPage(url);
+    await crawler.run(undefined, runOptions);
+
+    if (!hasSummary && !timedOut) {
+      console.log('No ToS found through scraping, searching with Google');
+      const tosUrl = await searchTosWithGoogle(url);
+      if (tosUrl && !timedOut) {
+        console.log('Found ToS URL through Google search:', tosUrl);
+        await addPage(tosUrl, rankTermsPage(tosUrl, 'terms'));
+        await crawler.run(undefined, runOptions);
+      } else {
+        console.log('No ToS URL found through Google search');
+      }
+    }
+  };
+
+  let timer: NodeJS.Timeout;
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      console.error('Crawl took too long, stopping:', url);
+      resolve();
+    }, MAX_CRAWL_MS);
   });
 
-  await requestQueue.addRequest({ url, userData: { isTosPage: false } });
-  await crawler.run();
-
-  // Check if any ToS links were found during crawling
-  const tosRequest = await requestQueue.getRequest(url);
-  if (!tosRequest || !tosRequest.userData.isTosPage) {
-    console.log('No ToS links found through scraping, searching with Google');
-    const tosUrl = await searchTosWithGoogle(url);
-    if (tosUrl) {
-      console.log('Found ToS URL through Google search:', tosUrl);
-      await requestQueue.addRequest({ url: tosUrl, userData: { isTosPage: true } });
-      await crawler.run();
-
-      // Double-check if the ToS URL from Google search is actually a ToS page
-      const tosRequest = await requestQueue.getRequest(tosUrl);
-      if (tosRequest && tosRequest.userData.isTosPage) {
-        console.log('Confirmed ToS URL from Google search');
-      } else {
-        console.log('URL from Google search is not a valid ToS page');
-      }
-    } else {
-      console.log('No ToS URL found through Google search');
+  try {
+    await Promise.race([crawl(), deadline]);
+  } finally {
+    clearTimeout(timer);
+    proxy.close();
+    if (timedOut) {
+      void crawler.teardown().catch((error) => console.error('Error stopping the crawler:', error.message));
     }
+  }
+
+  // A save that was already on its way decides the answer. It gives up by itself after MAX_SAVE_MS.
+  if (timedOut && (await saving)) {
+    hasSummary = true;
+  }
+  if (timedOut && !hasSummary) {
+    throw new Error(`Crawl took too long: ${url}`);
+  }
+  if (foundTerms && !hasSummary) {
+    throw new Error(`Found the terms, but could not summarize or save them: ${url}`);
+  }
+}
+
+/** Laying out one very long page can take gigabytes, so give up on it while it is still loading. */
+async function closeWhenTooLarge(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  const sizes = new Map<string, number>();
+  session.on('Network.responseReceived', ({ requestId, type }) => {
+    if (type === 'Document') {
+      sizes.set(requestId, 0);
+    }
+  });
+  session.on('Network.dataReceived', ({ dataLength, requestId }) => {
+    if (!sizes.has(requestId)) {
+      return;
+    }
+    const size = sizes.get(requestId) + dataLength;
+    sizes.set(requestId, size);
+    if (size > MAX_DOCUMENT_BYTES) {
+      page.close().catch(() => {});
+    }
+  });
+  await session.send('Network.enable');
+}
+
+function isPublicUrl(url: string): boolean {
+  try {
+    parsePublicUrl(url);
+    return true;
+  } catch {
+    return false;
   }
 }
